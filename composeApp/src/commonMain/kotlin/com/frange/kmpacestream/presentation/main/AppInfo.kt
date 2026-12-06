@@ -5,3 +5,7 @@ object AppInfo {
     const val VERSION = "0.1.0"
     const val REPO = "Frange/KMP_Acestream"
 }
+
+internal val IsAndroid: Boolean =
+    System.getProperty("java.vm.name").orEmpty().contains("Dalvik", true) ||
+        System.getProperty("java.vendor").orEmpty().contains("Android", true)

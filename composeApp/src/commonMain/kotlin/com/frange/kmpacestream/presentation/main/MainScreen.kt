@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -180,6 +187,26 @@ private fun MainScreenContent(
             saveExtraGroups(l)
         }
 
+        fun moveGroupTo(name: String, index: Int) {
+            val l = allGroups.toMutableList()
+            if (!l.remove(name)) return
+            l.add(index.coerceIn(0, l.size), name)
+            saveExtraGroups(l)
+        }
+
+        /** Drop a channel next to [refId] (or at the end when null), optionally changing its group. */
+        fun placeChannel(id: String, refId: String?, after: Boolean, group: String?) {
+            val item = library.find { it.id == id } ?: return
+            val moved = if (group != null) item.copy(group = group) else item
+            val l = library.filter { it.id != id }.toMutableList()
+            val at = if (refId == null) l.size else l.indexOfFirst { it.id == refId }.let {
+                if (it < 0) l.size else if (after) it + 1 else it
+            }
+            l.add(at, moved)
+            saveLibrary(l)
+            if (group != null && group != item.group) saveRecents(recents.map { if (it.id == id) it.copy(group = group) else it })
+        }
+
         fun pinGroup(name: String) {
             val l = allGroups.toMutableList()
             if (l.remove(name)) { l.add(0, name); saveExtraGroups(l) }
@@ -339,6 +366,8 @@ private fun MainScreenContent(
                 onToggleSection = { k -> expanded = if (k in expanded) expanded - k else expanded + k },
                 onMoveGroup = ::moveGroup,
                 onMoveChannel = ::moveChannel,
+                onDropGroup = ::moveGroupTo,
+                onDropChannel = ::placeChannel,
                 onPinGroup = ::pinGroup,
                 onManageGroups = { showGroups = true },
                 currentId = currentId.takeIf { uiState is MainUiState.Playing || uiState is MainUiState.Loading },
@@ -482,6 +511,8 @@ private fun Sidebar(
     onToggleSection: (String) -> Unit,
     onMoveGroup: (String, Int) -> Unit,
     onMoveChannel: (id: String, otherId: String) -> Unit,
+    onDropGroup: (name: String, toIndex: Int) -> Unit,
+    onDropChannel: (id: String, refId: String?, after: Boolean, group: String?) -> Unit,
     onPinGroup: (String) -> Unit,
     library: List<StreamItem>,
     recents: List<StreamItem>,
@@ -528,6 +559,93 @@ private fun Sidebar(
                 allGroups.forEach { g -> section("g:$g", g, library.filter { it.group == g && matches(it) }) }
                 if (ungrouped.isNotEmpty()) section("∅", "Sin grupo", ungrouped)
             }
+        }
+    }
+
+    // ---- Drag & drop (groups and channels) ----
+    val dragEnabled = tab == 0 && !searching
+    val rowsNow by rememberUpdatedState(rows)
+    val libraryNow by rememberUpdatedState(library)
+    val groupsNow by rememberUpdatedState(allGroups)
+    val dropGroup by rememberUpdatedState(onDropGroup)
+    val dropChannel by rememberUpdatedState(onDropChannel)
+    val listState = rememberLazyListState()
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragDelta by remember { mutableFloatStateOf(0f) }
+    var dropTarget by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var scrollDir by remember { mutableIntStateOf(0) }
+
+    fun rowKeyOf(r: SidebarRow) = when (r) {
+        is SidebarRow.Header -> "h|${r.key}"
+        is SidebarRow.Channel -> r.key
+    }
+
+    fun recompute() {
+        val k = dragKey ?: return
+        val info = listState.layoutInfo
+        val me = info.visibleItemsInfo.firstOrNull { it.key == k } ?: return
+        val y = me.offset + me.size / 2f + dragDelta
+        val hit = info.visibleItemsInfo.firstOrNull { it.key != k && y >= it.offset && y < it.offset + it.size }
+        dropTarget = hit?.let { (it.key as String) to (y > it.offset + it.size / 2f) }
+        val viewport = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+        scrollDir = when {
+            y < 36f -> -1
+            y > viewport - 36f -> 1
+            else -> 0
+        }
+    }
+
+    fun endDrag(commit: Boolean) {
+        val k = dragKey
+        val t = dropTarget
+        dragKey = null; dragDelta = 0f; dropTarget = null; scrollDir = 0
+        if (!commit || k == null || t == null) return
+        val dragged = rowsNow.firstOrNull { rowKeyOf(it) == k } ?: return
+        val target = rowsNow.firstOrNull { rowKeyOf(it) == t.first } ?: return
+        val after = t.second
+        when (dragged) {
+            is SidebarRow.Header -> {
+                val g = dragged.title
+                val tg = when (target) {
+                    is SidebarRow.Header -> target.key.takeIf { it.startsWith("g:") }?.removePrefix("g:")
+                    is SidebarRow.Channel -> target.section.takeIf { it.startsWith("g:") }?.removePrefix("g:")
+                } ?: return
+                val from = groupsNow.indexOf(g)
+                if (from < 0) return
+                var to = groupsNow.indexOf(tg) + if (after) 1 else 0
+                if (from < to) to -= 1
+                if (to != from) dropGroup(g, to)
+            }
+            is SidebarRow.Channel -> {
+                val id = dragged.item.id
+                when (target) {
+                    is SidebarRow.Channel -> {
+                        val grp = when {
+                            target.section.startsWith("g:") -> target.item.group
+                            target.section == "★" -> null
+                            else -> ""
+                        }
+                        dropChannel(id, target.item.id, after, grp)
+                    }
+                    is SidebarRow.Header -> when {
+                        target.key.startsWith("g:") -> {
+                            val g = target.key.removePrefix("g:")
+                            dropChannel(id, libraryNow.lastOrNull { it.group == g && it.id != id }?.id, true, g)
+                        }
+                        target.key == "∅" ->
+                            dropChannel(id, libraryNow.lastOrNull { it.group.isBlank() && it.id != id }?.id, true, "")
+                    }
+                }
+            }
+        }
+    }
+
+    // Auto-scroll while dragging near the top/bottom edge, keeping the dragged row under the pointer
+    LaunchedEffect(scrollDir, dragKey) {
+        while (dragKey != null && scrollDir != 0) {
+            dragDelta += listState.scrollBy(14f * scrollDir)
+            recompute()
+            kotlinx.coroutines.delay(16)
         }
     }
 
@@ -609,13 +727,29 @@ private fun Sidebar(
                     )
                 }
             } else {
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     items(rows, key = {
                         when (it) {
                             is SidebarRow.Header -> "h|${it.key}"
                             is SidebarRow.Channel -> it.key
                         }
                     }) { row ->
+                        val rk = rowKeyOf(row)
+                        val isDragged = dragKey == rk
+                        val draggable = dragEnabled && (row is SidebarRow.Channel || (row is SidebarRow.Header && row.key.startsWith("g:")))
+                        val rowMod = Modifier
+                            .zIndex(if (isDragged) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragged) dragDelta else 0f
+                                alpha = if (isDragged) 0.85f else 1f
+                            }
+                            .dragReorder(
+                                enabled = draggable, rowKey = rk,
+                                onStart = { dragKey = rk; dragDelta = 0f; recompute() },
+                                onMove = { dragDelta += it; recompute() },
+                                onEnd = { endDrag(it) }
+                            )
+                        Box(rowMod) {
                         when (row) {
                             is SidebarRow.Header -> Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
@@ -673,6 +807,20 @@ private fun Sidebar(
                                 onUngroup = { onUngroup(row.item) },
                                 onDelete = { onDelete(row.item) }
                             )
+                        }
+                        // Drop indicator
+                        val tgt = dropTarget
+                        if (dragKey != null && tgt != null && tgt.first == rk) {
+                            val draggingChannel = dragKey?.startsWith("h|") == false
+                            if (row is SidebarRow.Header && draggingChannel) {
+                                Box(Modifier.matchParentSize().clip(RoundedCornerShape(8.dp)).background(Accent.copy(alpha = 0.22f)))
+                            } else {
+                                Box(
+                                    Modifier.align(if (tgt.second) Alignment.BottomStart else Alignment.TopStart)
+                                        .fillMaxWidth().height(2.dp).background(Accent)
+                                )
+                            }
+                        }
                         }
                     }
                 }
@@ -818,5 +966,33 @@ private fun UpdateBanner(info: UpdateInfo, onDownload: () -> Unit, onDismiss: ()
         Box(Modifier.clip(CircleShape).clickable(onClick = onDismiss).padding(5.dp), contentAlignment = Alignment.Center) {
             AppIcons.Close(MaterialTheme.colorScheme.onSurfaceVariant, 12.dp)
         }
+    }
+}
+
+
+/**
+ * Vertical drag for list rows. Mouse: drag immediately. Touch: long-press first, so scrolling still works.
+ */
+private fun Modifier.dragReorder(
+    enabled: Boolean,
+    rowKey: String,
+    onStart: () -> Unit,
+    onMove: (Float) -> Unit,
+    onEnd: (commit: Boolean) -> Unit
+): Modifier = if (!enabled) this else pointerInput(rowKey) {
+    if (IsAndroid) {
+        detectDragGesturesAfterLongPress(
+            onDragStart = { onStart() },
+            onDragEnd = { onEnd(true) },
+            onDragCancel = { onEnd(false) },
+            onDrag = { change, amount -> change.consume(); onMove(amount.y) }
+        )
+    } else {
+        detectDragGestures(
+            onDragStart = { onStart() },
+            onDragEnd = { onEnd(true) },
+            onDragCancel = { onEnd(false) },
+            onDrag = { change, amount -> change.consume(); onMove(amount.y) }
+        )
     }
 }
