@@ -9,5 +9,6 @@ expect fun VideoPlayer(
     initialBufferSeconds: Int = 3,
     onBufferChanged: (Int) -> Unit = {},
     onToggleFullScreen: () -> Unit = {},
+    onFirstFrame: () -> Unit = {},
     modifier: Modifier = Modifier
 )

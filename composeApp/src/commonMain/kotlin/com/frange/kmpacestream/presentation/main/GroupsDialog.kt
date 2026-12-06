@@ -35,6 +35,7 @@ fun GroupsDialog(
     onRename: (old: String, new: String) -> Unit,
     onDelete: (String) -> Unit,
     onAssign: (id: String, group: String) -> Unit,
+    onMove: (name: String, delta: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selected by remember { mutableStateOf(initialSelected?.takeIf { it in groups }) }
@@ -100,6 +101,11 @@ fun GroupsDialog(
                                             Text(g, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                                             Text("$count canales", fontSize = 11.sp, color = muted)
                                         }
+                                        val idx = groups.indexOf(g)
+                                        if (idx > 0) SmallIconButton({ onMove(g, -1) }) { AppIcons.ChevronUp(muted, 14.dp) }
+                                        else Spacer(Modifier.size(28.dp))
+                                        if (idx < groups.lastIndex) SmallIconButton({ onMove(g, 1) }) { AppIcons.Chevron(muted, true, 14.dp) }
+                                        else Spacer(Modifier.size(28.dp))
                                         SmallIconButton({ renaming = g; renameText = g }) { AppIcons.Edit(muted, 14.dp) }
                                         SmallIconButton({ onDelete(g) }) { AppIcons.Close(muted, 13.dp) }
                                     }

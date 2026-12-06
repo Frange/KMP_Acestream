@@ -9,7 +9,11 @@ data class AceStreamStats(
     val bufferPercentage: Int = 0,
     val isLive: Boolean = true,
     val peersCount: Int = 0,
-    val liveDelaySeconds: Int = 0
+    val liveDelaySeconds: Int = 0,
+    /** Engine status string (e.g. "prebuf", "dl"); empty until the first poll succeeds. */
+    val status: String = "",
+    val downloadedBytes: Long = 0,
+    val bitrateBps: Long = 0
 )
 
 @Serializable

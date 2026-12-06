@@ -10,6 +10,7 @@ actual fun VideoPlayer(
     initialBufferSeconds: Int,
     onBufferChanged: (Int) -> Unit,
     onToggleFullScreen: () -> Unit,
+    onFirstFrame: () -> Unit,
     modifier: Modifier
 ) {
     val args = buildList {
@@ -23,6 +24,7 @@ actual fun VideoPlayer(
         vlcArgs = args,
         networkCachingMs = initialBufferSeconds.coerceAtLeast(1) * 1000,
         onToggleFullScreen = onToggleFullScreen,
+        onFirstFrame = onFirstFrame,
         modifier = modifier
     )
 }

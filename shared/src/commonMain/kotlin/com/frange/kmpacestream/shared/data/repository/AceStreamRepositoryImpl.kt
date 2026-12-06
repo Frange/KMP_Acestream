@@ -13,10 +13,6 @@ class AceStreamRepositoryImpl(
     private val apiClient: AceStreamApiClient
 ) : AceStreamRepository {
 
-
-//    acestream://118416583faa3fb4f03800173429b6b844b43a52
-
-
     override suspend fun getStreamUrl(contentId: String): Result<StreamInfo, NetworkError> {
         val cleanId = contentId
             .trim()

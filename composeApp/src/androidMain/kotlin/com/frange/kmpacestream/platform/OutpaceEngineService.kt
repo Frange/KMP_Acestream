@@ -25,7 +25,7 @@ class OutpaceEngineService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundCompat()
         startEngine()
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun startEngine() {
@@ -80,6 +80,12 @@ class OutpaceEngineService : Service() {
         } else {
             startForeground(NOTIF_ID, notification)
         }
+    }
+
+    /** The user swiped the app away: stop the engine so it does not keep downloading in the background. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

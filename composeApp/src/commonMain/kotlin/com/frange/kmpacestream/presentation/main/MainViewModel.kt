@@ -152,7 +152,10 @@ class MainViewModel(
                 downloadSpeedKbps = num("speed_down").toInt(),
                 uploadSpeedKbps = num("speed_up").toInt(),
                 peersCount = (r["peers"] as? JsonPrimitive)?.intOrNull ?: 0,
-                isLive = _timeshift.value.isLive
+                isLive = _timeshift.value.isLive,
+                status = (r["status"] as? JsonPrimitive)?.content.orEmpty(),
+                downloadedBytes = num("downloaded").toLong(),
+                bitrateBps = ((r["metadata"] as? JsonObject)?.get("bitrate") as? JsonPrimitive)?.doubleOrNull?.toLong() ?: 0L
             )
         } catch (_: Exception) {
         }

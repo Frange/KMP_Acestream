@@ -6,10 +6,10 @@ import com.frange.kmpacestream.presentation.main.MainScreen
 import org.koin.compose.KoinContext
 
 @Composable
-fun App() {
+fun App(isFullscreen: Boolean = false, onToggleFullscreen: () -> Unit = {}) {
     KoinContext {
         MaterialTheme {
-            MainScreen()
+            MainScreen(isFullscreen = isFullscreen, onToggleFullscreen = onToggleFullscreen)
         }
     }
 }

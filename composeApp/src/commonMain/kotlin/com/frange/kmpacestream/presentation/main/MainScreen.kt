@@ -35,6 +35,26 @@ import org.koin.compose.viewmodel.koinViewModel
 private val Accent = Color(0xFF4C8DFF)
 private val Gold = Color(0xFFFFC53D)
 
+/** Centers text inside its line box so text and icons share the same optical center in rows. */
+private val CenteredLines = androidx.compose.ui.text.style.LineHeightStyle(
+    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None
+)
+
+private val AppTypography = Typography().let { t ->
+    Typography(
+        bodyLarge = t.bodyLarge.copy(lineHeightStyle = CenteredLines),
+        bodyMedium = t.bodyMedium.copy(lineHeightStyle = CenteredLines),
+        bodySmall = t.bodySmall.copy(lineHeightStyle = CenteredLines),
+        labelLarge = t.labelLarge.copy(lineHeightStyle = CenteredLines),
+        labelMedium = t.labelMedium.copy(lineHeightStyle = CenteredLines),
+        labelSmall = t.labelSmall.copy(lineHeightStyle = CenteredLines),
+        titleLarge = t.titleLarge.copy(lineHeightStyle = CenteredLines),
+        titleMedium = t.titleMedium.copy(lineHeightStyle = CenteredLines),
+        titleSmall = t.titleSmall.copy(lineHeightStyle = CenteredLines)
+    )
+}
+
 private val AppColors = darkColorScheme(
     primary = Accent,
     onPrimary = Color.White,
@@ -50,15 +70,7 @@ private val AppColors = darkColorScheme(
     error = Color(0xFFFF6B7A)
 )
 
-private fun getInitialStreamList(): List<StreamItem> {
-    val saved = StreamFavoritesManager.loadFavorites()
-    return saved.ifEmpty {
-        listOf(
-            StreamItem("118416583faa3fb4f03800173429b6b844b43a52", "Test funcional nisu", isFavorite = true),
-            StreamItem("071b49a1c52d304cae6300e2776022eec7ebe6cd", "Canal de Prueba 2")
-        )
-    }
-}
+private fun getInitialStreamList(): List<StreamItem> = StreamFavoritesManager.loadFavorites()
 
 private val HASH_40 = Regex("(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
 
@@ -89,7 +101,7 @@ fun MainScreen(
     isFullscreen: Boolean = false,
     onToggleFullscreen: () -> Unit = {}
 ) {
-    MaterialTheme(colorScheme = AppColors) {
+    MaterialTheme(colorScheme = AppColors, typography = AppTypography) {
         // Text outside a Surface otherwise falls back to black (unreadable on the dark background)
         CompositionLocalProvider(LocalContentColor provides AppColors.onBackground) {
             MainScreenContent(viewModel, isFullscreen, onToggleFullscreen)
@@ -111,7 +123,15 @@ private fun MainScreenContent(
         var recents by remember { mutableStateOf(StreamFavoritesManager.loadRecents()) }
         var currentId by remember { mutableStateOf("") }
         var quickInput by remember { mutableStateOf("") }
-        var tab by remember { mutableIntStateOf(0) }
+        val initialUi = remember { StreamFavoritesManager.loadUi() }
+        var tab by remember { mutableIntStateOf(initialUi.tab.coerceIn(0, 1)) }
+        var expanded by remember { mutableStateOf(initialUi.expanded.toSet()) }
+        var ignoredUpdate by remember { mutableStateOf(initialUi.ignoredUpdate) }
+        var update by remember { mutableStateOf<UpdateInfo?>(null) }
+        var startedAt by remember { mutableLongStateOf(0L) }
+        var everRendered by remember { mutableStateOf(false) }
+        var clockMs by remember { mutableLongStateOf(0L) }
+        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
         var query by remember { mutableStateOf("") }
         var groupFilter by remember { mutableStateOf<String?>(null) }
         var showImport by remember { mutableStateOf(false) }
@@ -124,6 +144,13 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
+        LaunchedEffect(tab, expanded, ignoredUpdate) {
+            StreamFavoritesManager.saveUi(UiPrefs(tab, expanded.toList(), ignoredUpdate))
+        }
+        LaunchedEffect(Unit) {
+            update = UpdateChecker.check()?.takeIf { it.version != ignoredUpdate }
+        }
+
         fun saveLibrary(list: List<StreamItem>) {
             library = list.distinctBy { it.id }
             StreamFavoritesManager.saveFavorites(library)
@@ -135,11 +162,26 @@ private fun MainScreenContent(
         }
 
         val allGroups = (extraGroups + library.map { it.group }.filter { it.isNotBlank() })
-            .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+            .distinctBy { it.lowercase() }
 
         fun saveExtraGroups(list: List<String>) {
             extraGroups = list.distinct()
             StreamFavoritesManager.saveGroups(extraGroups)
+        }
+
+        fun moveGroup(name: String, delta: Int) {
+            val l = allGroups.toMutableList()
+            val i = l.indexOf(name)
+            if (i < 0) return
+            val j = (i + delta).coerceIn(0, l.lastIndex)
+            if (i == j) return
+            l.add(j, l.removeAt(i))
+            saveExtraGroups(l)
+        }
+
+        fun pinGroup(name: String) {
+            val l = allGroups.toMutableList()
+            if (l.remove(name)) { l.add(0, name); saveExtraGroups(l) }
         }
 
         fun createGroup(name: String) {
@@ -175,6 +217,8 @@ private fun MainScreenContent(
             val clean = cleanContentId(id)
             if (clean.isBlank()) return
             currentId = clean
+            startedAt = System.currentTimeMillis()
+            everRendered = false
             viewModel.playContent(clean)
             val known = library.find { it.id == clean } ?: recents.find { it.id == clean }
             val item = (known ?: StreamItem(clean, name ?: clean)).let { if (name != null) it.copy(name = name) else it }
@@ -212,68 +256,117 @@ private fun MainScreenContent(
             return
         }
 
-        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            if (!isFullscreen) {
-                Sidebar(
-                    library = library,
-                    recents = recents,
-                    allGroups = allGroups,
-                    onManageGroups = { showGroups = true },
-                    currentId = currentId.takeIf { uiState is MainUiState.Playing || uiState is MainUiState.Loading },
-                    quickInput = quickInput,
-                    onQuickInput = { quickInput = it },
-                    tab = tab, onTab = { tab = it },
-                    query = query, onQuery = { query = it },
-                    onPlay = { play(it.id, it.name); quickInput = "" },
-                    onPlayQuick = { play(quickInput) },
-                    onToggleFavorite = ::toggleFavorite,
-                    onEdit = { toEdit = it; editName = it.name; editId = it.id; editGroup = it.group },
-                    onCopy = { copy(it.id) },
-                    onUngroup = { assignGroup(it.id, "") },
-                    onDelete = { item ->
-                        if (tab == 1) saveRecents(recents.filter { it.id != item.id })
-                        else saveLibrary(library.filter { it.id != item.id })
-                    },
-                    onImport = { showImport = true }
-                )
+        val playing = uiState is MainUiState.Playing
+        val connecting = uiState is MainUiState.Loading || (playing && !everRendered)
+        LaunchedEffect(connecting) {
+            while (connecting) {
+                clockMs = System.currentTimeMillis()
+                kotlinx.coroutines.delay(1000)
             }
+        }
+        val elapsedSec = ((clockMs - startedAt) / 1000).toInt().coerceAtLeast(0)
+        val bg = MaterialTheme.colorScheme.background
 
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    when (val state = uiState) {
-                        is MainUiState.Idle -> EmptyPlayer()
-                        is MainUiState.Loading -> Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            CircularProgressIndicator(color = Accent)
-                            Text("Conectando con el stream…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        is MainUiState.Error -> Text(state.error.toUiText(), color = MaterialTheme.colorScheme.error)
-                        is MainUiState.Playing -> key(state.streamUrl) {
+        val player: @Composable (Modifier) -> Unit = { m ->
+            Box(
+                m.background(if (uiState is MainUiState.Idle) bg else Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                when (val state = uiState) {
+                    is MainUiState.Idle -> EmptyPlayer()
+                    is MainUiState.Loading -> ConnectionOverlay(false, elapsedSec, stats)
+                    is MainUiState.Error -> Text(state.error.toUiText(), color = MaterialTheme.colorScheme.error)
+                    is MainUiState.Playing -> {
+                        key(state.streamUrl) {
                             VideoPlayer(
                                 url = state.streamUrl,
                                 initialBufferSeconds = 3,
                                 onBufferChanged = {},
                                 onToggleFullScreen = onToggleFullscreen,
+                                onFirstFrame = { everRendered = true },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
+                        if (!everRendered) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                            ConnectionOverlay(true, elapsedSec, stats)
+                        }
                     }
                 }
+            }
+        }
 
-                if (uiState is MainUiState.Playing && !isFullscreen) {
-                    val now = library.find { it.id == currentId } ?: recents.find { it.id == currentId }
-                    LiveBar(
-                        name = now?.name ?: "Reproduciendo",
-                        id = currentId,
-                        onCopyId = { copy(currentId) },
-                        timeshift = timeshift,
-                        stats = stats,
-                        onSeek = viewModel::seekTo,
-                        onSkip = viewModel::skipBy,
-                        onGoLive = viewModel::goLive
+        val liveBar: @Composable () -> Unit = {
+            if (playing && !isFullscreen) {
+                val now = library.find { it.id == currentId } ?: recents.find { it.id == currentId }
+                LiveBar(
+                    name = now?.name ?: "Reproduciendo",
+                    id = currentId,
+                    onCopyId = { copy(currentId) },
+                    timeshift = timeshift,
+                    stats = stats,
+                    onSeek = viewModel::seekTo,
+                    onSkip = viewModel::skipBy,
+                    onGoLive = viewModel::goLive
+                )
+            }
+        }
+
+        val sidebar: @Composable (Modifier) -> Unit = { m ->
+            Sidebar(
+                modifier = m,
+                library = library,
+                recents = recents,
+                allGroups = allGroups,
+                expanded = expanded,
+                onToggleSection = { k -> expanded = if (k in expanded) expanded - k else expanded + k },
+                onMoveGroup = ::moveGroup,
+                onPinGroup = ::pinGroup,
+                onManageGroups = { showGroups = true },
+                currentId = currentId.takeIf { uiState is MainUiState.Playing || uiState is MainUiState.Loading },
+                quickInput = quickInput,
+                onQuickInput = { quickInput = it },
+                tab = tab, onTab = { tab = it },
+                query = query, onQuery = { query = it },
+                onPlay = { play(it.id, it.name); quickInput = "" },
+                onPlayQuick = { play(quickInput) },
+                onToggleFavorite = ::toggleFavorite,
+                onEdit = { toEdit = it; editName = it.name; editId = it.id; editGroup = it.group },
+                onCopy = { copy(it.id) },
+                onUngroup = { assignGroup(it.id, "") },
+                onDelete = { item ->
+                    if (tab == 1) saveRecents(recents.filter { it.id != item.id })
+                    else saveLibrary(library.filter { it.id != item.id })
+                },
+                onImport = { showImport = true }
+            )
+        }
+
+        BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
+            val compact = maxWidth < 700.dp
+            Column(if (isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding()) {
+                if (!isFullscreen) update?.let { u ->
+                    UpdateBanner(
+                        info = u,
+                        onDownload = { uriHandler.openUri(u.downloadUrl ?: u.pageUrl) },
+                        onDismiss = { ignoredUpdate = u.version; update = null }
                     )
+                }
+                when {
+                    isFullscreen -> player(Modifier.fillMaxWidth().weight(1f))
+                    compact -> {
+                        if (uiState !is MainUiState.Idle) {
+                            player(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                            liveBar()
+                        }
+                        sidebar(Modifier.fillMaxWidth().weight(1f))
+                    }
+                    else -> Row(Modifier.fillMaxWidth().weight(1f)) {
+                        sidebar(Modifier.width(340.dp).fillMaxHeight())
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            player(Modifier.fillMaxWidth().weight(1f))
+                            liveBar()
+                        }
+                    }
                 }
             }
         }
@@ -287,6 +380,7 @@ private fun MainScreenContent(
                 onRename = ::renameGroup,
                 onDelete = ::deleteGroup,
                 onAssign = ::assignGroup,
+                onMove = ::moveGroup,
                 onDismiss = { showGroups = false }
             )
         }
@@ -361,6 +455,11 @@ private sealed interface SidebarRow {
 
 @Composable
 private fun Sidebar(
+    modifier: Modifier,
+    expanded: Set<String>,
+    onToggleSection: (String) -> Unit,
+    onMoveGroup: (String, Int) -> Unit,
+    onPinGroup: (String) -> Unit,
     library: List<StreamItem>,
     recents: List<StreamItem>,
     allGroups: List<String>,
@@ -379,7 +478,6 @@ private fun Sidebar(
     onDelete: (StreamItem) -> Unit,
     onImport: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(setOf<String>()) }
     val searching = query.isNotBlank()
     fun matches(i: StreamItem) = !searching || i.name.contains(query, true) || i.id.contains(query, true)
 
@@ -405,7 +503,7 @@ private fun Sidebar(
         }
     }
 
-    Surface(Modifier.width(340.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(modifier, color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // ID field + play + import
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -483,7 +581,7 @@ private fun Sidebar(
                         when (row) {
                             is SidebarRow.Header -> Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                    .clickable { expanded = if (row.key in expanded) expanded - row.key else expanded + row.key }
+                                    .clickable { onToggleSection(row.key) }
                                     .padding(horizontal = 6.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -495,6 +593,23 @@ private fun Sidebar(
                                     color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f)
                                 )
                                 Text("${row.count}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (row.key.startsWith("g:")) {
+                                    var gmenu by remember { mutableStateOf(false) }
+                                    val idx = allGroups.indexOf(row.title)
+                                    Box {
+                                        IconTap({ gmenu = true }) { AppIcons.MoreVert(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
+                                        DropdownMenu(expanded = gmenu, onDismissRequest = { gmenu = false }) {
+                                            if (idx > 0) {
+                                                DropdownMenuItem(text = { Text("Fijar arriba") }, onClick = { gmenu = false; onPinGroup(row.title) })
+                                                DropdownMenuItem(text = { Text("Subir") }, onClick = { gmenu = false; onMoveGroup(row.title, -1) })
+                                            }
+                                            if (idx in 0 until allGroups.lastIndex) {
+                                                DropdownMenuItem(text = { Text("Bajar") }, onClick = { gmenu = false; onMoveGroup(row.title, 1) })
+                                            }
+                                            DropdownMenuItem(text = { Text("Gestionar grupos…") }, onClick = { gmenu = false; onManageGroups() })
+                                        }
+                                    }
+                                }
                             }
                             is SidebarRow.Channel -> ChannelRow(
                                 item = row.item,
@@ -622,4 +737,27 @@ private fun SidebarField(value: String, onChange: (String) -> Unit, hint: String
             focusedContainerColor = Color.White.copy(alpha = 0.08f)
         )
     )
+}
+
+
+@Composable
+private fun UpdateBanner(info: UpdateInfo, onDownload: () -> Unit, onDismiss: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Accent.copy(alpha = 0.18f)).padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            "Nueva versión ${info.version} disponible (tienes ${AppInfo.VERSION})",
+            fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f)
+        )
+        Text(
+            "Descargar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Accent).clickable(onClick = onDownload)
+                .padding(horizontal = 12.dp, vertical = 5.dp)
+        )
+        Box(Modifier.clip(CircleShape).clickable(onClick = onDismiss).padding(5.dp), contentAlignment = Alignment.Center) {
+            AppIcons.Close(MaterialTheme.colorScheme.onSurfaceVariant, 12.dp)
+        }
+    }
 }

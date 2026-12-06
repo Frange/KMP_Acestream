@@ -142,6 +142,15 @@ object AppIcons {
     }
 
     @Composable
+    fun ChevronUp(color: Color, size: Dp = 14.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.14f
+        drawLine(color, Offset(w * 0.15f, h * 0.65f), Offset(w * 0.5f, h * 0.3f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.85f, h * 0.65f), Offset(w * 0.5f, h * 0.3f), sw, StrokeCap.Round)
+    }
+
+    @Composable
     fun MoreVert(color: Color, size: Dp = 16.dp) = Canvas(Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height

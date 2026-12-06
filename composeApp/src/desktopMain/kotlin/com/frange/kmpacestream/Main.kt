@@ -1,7 +1,19 @@
 package com.frange.kmpacestream
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
@@ -88,6 +100,22 @@ private fun engineResourceDir(): File? {
     }
 }
 
+/**
+ * If the app was killed abruptly (Task Manager, crash, force quit) the shutdown hook never ran and the
+ * engine can be left running and downloading. Kill any leftover copy of our own engine binary at startup.
+ */
+fun killStaleEngines(exe: File) {
+    try {
+        val path = exe.absolutePath
+        ProcessHandle.allProcesses()
+            .filter { it.pid() != ProcessHandle.current().pid() }
+            .filter { it.info().command().orElse("") == path }
+            .forEach { it.destroyForcibly() }
+        Thread.sleep(300)
+    } catch (_: Exception) {
+    }
+}
+
 fun startAceStreamEngine() {
     try {
         val dir = engineResourceDir() ?: run {
@@ -100,6 +128,7 @@ fun startAceStreamEngine() {
             return
         }
         exe.setExecutable(true)
+        killStaleEngines(exe)
         val logFile = File(System.getProperty("java.io.tmpdir"), "kmp-acestream-outpace.log")
         val pb = ProcessBuilder(exe.absolutePath, "serve")
             .redirectErrorStream(true)
@@ -111,7 +140,12 @@ fun startAceStreamEngine() {
             put("OUTPACE_HISTORY_TOTAL_BYTES", "402653184")
         }
         engineProcess = pb.start()
-        Runtime.getRuntime().addShutdownHook(Thread { engineProcess?.destroy() })
+        Runtime.getRuntime().addShutdownHook(Thread {
+            engineProcess?.let { p ->
+                p.destroy()
+                if (!p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
+            }
+        })
         println("LOG-ENGINE: Outpace iniciado (${exe.absolutePath}), log en ${logFile.absolutePath}")
         Thread.sleep(1500)
     } catch (e: Exception) {
@@ -119,6 +153,7 @@ fun startAceStreamEngine() {
     }
 }
 
+@OptIn(FlowPreview::class)
 fun main(args: Array<String>) {
     System.setProperty("compose.swing.render.on.top", "false")
     System.setProperty("compose.interop.blending", "true")
@@ -175,19 +210,60 @@ fun main(args: Array<String>) {
         }
 
 
+        val (initialSize, initialPos, startMaximized) = remember { WindowStore.initial() }
         val windowState = rememberWindowState(
-            width = 1440.dp,
-            height = 860.dp,
-            position = androidx.compose.ui.window.WindowPosition(androidx.compose.ui.Alignment.Center)
+            placement = if (startMaximized) WindowPlacement.Maximized else WindowPlacement.Floating,
+            size = initialSize,
+            position = initialPos
         )
+        var playerFullscreen by remember { mutableStateOf(false) }
+        var placementBeforeFullscreen by remember { mutableStateOf(WindowPlacement.Floating) }
+
+        fun setPlayerFullscreen(on: Boolean) {
+            if (on == playerFullscreen) return
+            if (on) {
+                placementBeforeFullscreen = windowState.placement
+                windowState.placement = WindowPlacement.Fullscreen
+            } else {
+                windowState.placement = placementBeforeFullscreen
+            }
+            playerFullscreen = on
+        }
+
+        // Persist window geometry (not while in player fullscreen)
+        LaunchedEffect(windowState) {
+            snapshotFlow { Triple(windowState.size, windowState.position, windowState.placement) }
+                .debounce(600)
+                .collect { (size, pos, placement) ->
+                    if (placement == WindowPlacement.Fullscreen) return@collect
+                    val old = WindowStore.load()
+                    if (placement == WindowPlacement.Maximized) {
+                        WindowStore.save((old ?: WindowPrefs()).copy(maximized = true))
+                    } else {
+                        WindowStore.save(
+                            WindowPrefs(
+                                x = if (pos.isSpecified) pos.x.value.toInt() else old?.x,
+                                y = if (pos.isSpecified) pos.y.value.toInt() else old?.y,
+                                width = size.width.value.toInt(),
+                                height = size.height.value.toInt()
+                            )
+                        )
+                    }
+                }
+        }
 
         Window(
             onCloseRequest = ::exitApplication,
             state = windowState,
-            title = "KMP Acestream"
+            title = "KMP Acestream",
+            onPreviewKeyEvent = { e ->
+                if (e.type == KeyEventType.KeyDown && playerFullscreen && e.key == Key.Escape) {
+                    setPlayerFullscreen(false); true
+                } else false
+            }
         ) {
             val focusTick by SingleInstance.focusRequests.collectAsState()
-            androidx.compose.runtime.LaunchedEffect(focusTick) {
+            LaunchedEffect(focusTick) {
                 if (focusTick > 0) {
                     window.isMinimized = false
                     window.toFront()
@@ -195,18 +271,19 @@ fun main(args: Array<String>) {
                 }
             }
 
-            val isFullscreen = windowState.placement == WindowPlacement.Fullscreen
+            // Windows: if true fullscreen was not granted, fall back to a maximized window so the player still fills it
+            LaunchedEffect(playerFullscreen) {
+                if (playerFullscreen) {
+                    delay(700)
+                    if (playerFullscreen && windowState.placement != WindowPlacement.Fullscreen) {
+                        windowState.placement = WindowPlacement.Maximized
+                    }
+                }
+            }
 
             MainScreen(
-                isFullscreen = isFullscreen,
-                onToggleFullscreen = {
-                    windowState.placement =
-                        if (windowState.placement == WindowPlacement.Fullscreen) {
-                            WindowPlacement.Floating
-                        } else {
-                            WindowPlacement.Fullscreen
-                        }
-                }
+                isFullscreen = playerFullscreen,
+                onToggleFullscreen = { setPlayerFullscreen(!playerFullscreen) }
             )
         }
     }

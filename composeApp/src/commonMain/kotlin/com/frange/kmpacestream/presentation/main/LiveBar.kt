@@ -61,43 +61,17 @@ fun LiveBar(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val accent = if (isLiveNow) LiveRed else ReplayAmber
 
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        // Row 1
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.widthIn(max = 260.dp)
-            )
-            SelectionContainer(Modifier.weight(1f, fill = false)) {
-                Text(id, fontSize = 11.sp, maxLines = 1, color = muted)
-            }
-            Box(
-                Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCopyId).padding(5.dp),
-                contentAlignment = Alignment.Center
-            ) { AppIcons.Copy(muted, 14.dp) }
-            Spacer(Modifier.weight(1f))
-            val sub = when {
-                timeshift.message != null -> timeshift.message
-                !timeshift.supported -> "Sin retroceso"
-                !timeshift.canSeek -> "Acumulando historial…"
-                else -> "Historial ${formatClock(timeshift.endMs - timeshift.startMs)}"
-            }
-            Text(sub ?: "", color = if (timeshift.message != null) ReplayAmber else muted, fontSize = 11.sp, maxLines = 1)
-            Text(
-                "↓ ${stats.downloadSpeedKbps} KB/s  ↑ ${stats.uploadSpeedKbps}  ● ${stats.peersCount}",
-                color = muted, fontSize = 11.sp, maxLines = 1
-            )
+    BoxWithConstraints(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+        val compact = maxWidth < 560.dp
+        val sub = when {
+            timeshift.message != null -> timeshift.message
+            !timeshift.supported -> "Sin retroceso"
+            !timeshift.canSeek -> "Acumulando historial…"
+            else -> "Historial ${formatClock(timeshift.endMs - timeshift.startMs)}"
         }
-
-        // Row 2
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatusPill(isLiveNow, behindMs, enabled = !isLiveNow && !timeshift.busy, onClick = onGoLive)
+        val subColor = if (timeshift.message != null) ReplayAmber else muted
+        val statsText = "↓ ${stats.downloadSpeedKbps} KB/s  ↑ ${stats.uploadSpeedKbps}  ● ${stats.peersCount}"
+        val seek: @Composable (Modifier) -> Unit = { m ->
             SeekTrack(
                 value = shown, start = start, end = end, enabled = canSeek, color = accent,
                 onChange = { dragRef[0] = it; dragging = it },
@@ -106,10 +80,52 @@ fun LiveBar(
                     dragRef[0] = Float.NaN
                     dragging = null
                 },
-                modifier = Modifier.weight(1f)
+                modifier = m
             )
-            SkipButton("−10 s", canSeek) { onSkip(-10_000) }
-            SkipButton("+10 s", canSeek && !timeshift.isLive) { onSkip(10_000) }
+        }
+
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // Row 1: name, id, copy, status
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = if (compact) Modifier.weight(1f, fill = false) else Modifier.widthIn(max = 260.dp)
+                )
+                if (!compact) SelectionContainer(Modifier.weight(1f, fill = false)) {
+                    Text(id, fontSize = 11.sp, maxLines = 1, color = muted)
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCopyId).padding(5.dp),
+                    contentAlignment = Alignment.Center
+                ) { AppIcons.Copy(muted, 14.dp) }
+                Spacer(Modifier.weight(1f))
+                Text(sub ?: "", color = subColor, fontSize = 11.sp, maxLines = 1)
+                if (!compact) Text(statsText, color = muted, fontSize = 11.sp, maxLines = 1)
+            }
+
+            if (compact) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatusPill(isLiveNow, behindMs, enabled = !isLiveNow && !timeshift.busy, onClick = onGoLive)
+                    seek(Modifier.weight(1f))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkipButton("−10 s", canSeek) { onSkip(-10_000) }
+                    SkipButton("+10 s", canSeek && !timeshift.isLive) { onSkip(10_000) }
+                    Spacer(Modifier.weight(1f))
+                    Text(statsText, color = muted, fontSize = 11.sp, maxLines = 1)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatusPill(isLiveNow, behindMs, enabled = !isLiveNow && !timeshift.busy, onClick = onGoLive)
+                    seek(Modifier.weight(1f))
+                    SkipButton("−10 s", canSeek) { onSkip(-10_000) }
+                    SkipButton("+10 s", canSeek && !timeshift.isLive) { onSkip(10_000) }
+                }
+            }
         }
     }
 }

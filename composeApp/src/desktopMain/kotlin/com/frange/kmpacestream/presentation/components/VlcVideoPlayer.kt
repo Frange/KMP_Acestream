@@ -51,8 +51,11 @@ fun VlcVideoPlayer(
     vlcArgs: List<String>,
     networkCachingMs: Int,
     onToggleFullScreen: () -> Unit,
+    onFirstFrame: () -> Unit,
     modifier: Modifier
 ) {
+    val firstFrameCallback by rememberUpdatedState(onFirstFrame)
+    var firstFrameSent by remember { mutableStateOf(false) }
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var player by remember { mutableStateOf<EmbeddedMediaPlayer?>(null) }
@@ -87,7 +90,10 @@ fun VlcVideoPlayer(
                     val bmp = Bitmap()
                     bmp.installPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, w * 4)
                     val image = bmp.asComposeImageBitmap()
-                    SwingUtilities.invokeLater { frame = image }
+                    SwingUtilities.invokeLater {
+                        frame = image
+                        if (!firstFrameSent) { firstFrameSent = true; firstFrameCallback() }
+                    }
                 } catch (e: Exception) {
                     SwingUtilities.invokeLater { error = "Error de render: ${e.message}" }
                 }
@@ -126,15 +132,8 @@ fun VlcVideoPlayer(
         val img = frame
         if (img != null) {
             Image(bitmap = img, contentDescription = null, modifier = Modifier.fillMaxSize())
-        } else {
-            Column(
-                Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (error == null) CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), strokeWidth = 2.dp)
-                Text(error ?: "Cargando vídeo…", color = if (error == null) Color.Gray else Color(0xFFFF6B7A), fontSize = 14.sp)
-            }
+        } else if (error != null) {
+            Text(error!!, color = Color(0xFFFF6B7A), fontSize = 14.sp, modifier = Modifier.align(Alignment.Center))
         }
 
         if (controlsVisible) {

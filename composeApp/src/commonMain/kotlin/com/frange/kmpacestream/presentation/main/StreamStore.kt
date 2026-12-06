@@ -5,12 +5,23 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
 
+@kotlinx.serialization.Serializable
+data class UiPrefs(
+    val tab: Int = 0,
+    val expanded: List<String> = emptyList(),
+    val ignoredUpdate: String = ""
+)
+
 /** Local persistence for the channel library (favorites.json) and recents (recents.json). */
 object StreamFavoritesManager {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /** Storage folder. Desktop uses `~/.kmpacestream`; Android must set this to its private files dir. */
+    @Volatile
+    var baseDir: File? = null
+
     private val appDir: File
-        get() = File(System.getProperty("user.home") ?: ".", ".kmpacestream").apply { mkdirs() }
+        get() = (baseDir ?: File(System.getProperty("user.home") ?: ".", ".kmpacestream")).apply { mkdirs() }
 
     private val libraryFile get() = File(appDir, "favorites.json")
     private val recentsFile get() = File(appDir, "recents.json")
@@ -33,6 +44,21 @@ object StreamFavoritesManager {
     fun saveGroups(groups: List<String>) {
         try {
             groupsFile.writeText(json.encodeToString(ListSerializer(kotlinx.serialization.serializer<String>()), groups.distinct()))
+        } catch (_: Exception) {
+        }
+    }
+
+    private val uiFile get() = File(appDir, "ui.json")
+
+    fun loadUi(): UiPrefs = try {
+        if (uiFile.exists()) json.decodeFromString(UiPrefs.serializer(), uiFile.readText()) else UiPrefs()
+    } catch (_: Exception) {
+        UiPrefs()
+    }
+
+    fun saveUi(prefs: UiPrefs) {
+        try {
+            uiFile.writeText(json.encodeToString(UiPrefs.serializer(), prefs))
         } catch (_: Exception) {
         }
     }

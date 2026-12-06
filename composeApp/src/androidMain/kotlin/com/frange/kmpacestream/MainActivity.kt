@@ -1,6 +1,18 @@
 package com.frange.kmpacestream
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.frange.kmpacestream.presentation.main.StreamFavoritesManager
+import java.io.File
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,6 +33,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Library, groups and preferences live in the app's private storage
+        StreamFavoritesManager.baseDir = File(filesDir, "data")
+
         if (GlobalContext.getOrNull() == null) {
             org.koin.core.context.startKoin {
                 androidContext(this@MainActivity)
@@ -31,7 +46,23 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
 
         setContent {
-            App()
+            var fullscreen by remember { mutableStateOf(false) }
+
+            // Fullscreen = landscape + hidden system bars; Back leaves fullscreen first
+            LaunchedEffect(fullscreen) {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                if (fullscreen) {
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(WindowInsetsCompat.Type.systemBars())
+                } else {
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+            BackHandler(enabled = fullscreen) { fullscreen = false }
+
+            App(isFullscreen = fullscreen, onToggleFullscreen = { fullscreen = !fullscreen })
         }
     }
 
