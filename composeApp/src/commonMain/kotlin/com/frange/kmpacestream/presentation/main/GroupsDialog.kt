@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.frange.kmpacestream.presentation.components.AppIcons
 import com.frange.kmpacestream.shared.domain.model.StreamItem
 
@@ -46,11 +47,11 @@ fun GroupsDialog(
     // Keep selection valid after rename/delete
     if (selected != null && selected !in groups) selected = null
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth(0.96f).heightIn(max = 580.dp).fillMaxHeight(0.9f)
+            modifier = Modifier.widthIn(max = 1100.dp).fillMaxWidth(0.84f).heightIn(max = 760.dp).fillMaxHeight(0.88f)
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -63,17 +64,16 @@ fun GroupsDialog(
 
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     // ---- Left: groups
-                    Column(Modifier.weight(0.9f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(0.8f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(
-                                newName, { newName = it }, singleLine = true, modifier = Modifier.weight(1f),
-                                placeholder = { Text("Nuevo grupo…", fontSize = 13.sp) },
-                                textStyle = TextStyle(fontSize = 13.sp), shape = RoundedCornerShape(10.dp)
-                            )
-                            Button(
-                                enabled = newName.isNotBlank() && groups.none { it.equals(newName.trim(), true) },
-                                onClick = { onCreate(newName.trim()); selected = newName.trim(); newName = "" },
-                                contentPadding = PaddingValues(horizontal = 12.dp)
+                            val canCreate = newName.isNotBlank() && groups.none { it.equals(newName.trim(), true) }
+                            val create = { if (canCreate) { onCreate(newName.trim()); selected = newName.trim(); newName = "" } }
+                            CompactField(newName, { newName = it }, "Nuevo grupo…", Modifier.weight(1f), onSubmit = create)
+                            Box(
+                                Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(if (canCreate) Color(0xFF4C8DFF) else Color.White.copy(alpha = 0.08f))
+                                    .let { if (canCreate) it.clickable { create() } else it },
+                                contentAlignment = Alignment.Center
                             ) { AppIcons.Plus(Color.White, 14.dp) }
                         }
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -81,10 +81,7 @@ fun GroupsDialog(
                                 val count = library.count { it.group == g }
                                 if (renaming == g) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedTextField(
-                                            renameText, { renameText = it }, singleLine = true, modifier = Modifier.weight(1f),
-                                            textStyle = TextStyle(fontSize = 13.sp), shape = RoundedCornerShape(10.dp)
-                                        )
+                                        CompactField(renameText, { renameText = it }, "Nombre", Modifier.weight(1f))
                                         TextButton(enabled = renameText.isNotBlank(), onClick = {
                                             val n = renameText.trim()
                                             onRename(g, n)
@@ -116,7 +113,7 @@ fun GroupsDialog(
 
                     // ---- Right: members of the selected group
                     Column(
-                        Modifier.weight(1.3f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                        Modifier.weight(1.4f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                             .background(Color.White.copy(alpha = 0.04f)).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -139,11 +136,7 @@ fun GroupsDialog(
                             }
                             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                             Text("Añadir canales", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            OutlinedTextField(
-                                addQuery, { addQuery = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("Buscar para añadir…", fontSize = 13.sp) },
-                                textStyle = TextStyle(fontSize = 13.sp), shape = RoundedCornerShape(10.dp)
-                            )
+                            CompactField(addQuery, { addQuery = it }, "Buscar para añadir…", Modifier.fillMaxWidth())
                             LazyColumn(Modifier.weight(1f)) {
                                 items(candidates, key = { "c" + it.id }) { c ->
                                     MemberRow(

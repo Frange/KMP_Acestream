@@ -90,6 +90,19 @@ fun MainScreen(
     onToggleFullscreen: () -> Unit = {}
 ) {
     MaterialTheme(colorScheme = AppColors) {
+        // Text outside a Surface otherwise falls back to black (unreadable on the dark background)
+        CompositionLocalProvider(LocalContentColor provides AppColors.onBackground) {
+            MainScreenContent(viewModel, isFullscreen, onToggleFullscreen)
+        }
+    }
+}
+
+@Composable
+private fun MainScreenContent(
+    viewModel: MainViewModel,
+    isFullscreen: Boolean,
+    onToggleFullscreen: () -> Unit
+) {
         val uiState by viewModel.uiState.collectAsState()
         val timeshift by viewModel.timeshift.collectAsState()
         val stats by viewModel.stats.collectAsState()
@@ -196,7 +209,7 @@ fun MainScreen(
                     showImport = false
                 }
             )
-            return@MaterialTheme
+            return
         }
 
         Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -324,7 +337,6 @@ fun MainScreen(
                 dismissButton = { TextButton(onClick = { toEdit = null }) { Text("Cancelar") } }
             )
         }
-    }
 }
 
 @Composable
@@ -555,7 +567,7 @@ private fun ChannelRow(
 
 /** Slim single-line text field (34 dp) used for the id and search inputs. */
 @Composable
-private fun CompactField(
+internal fun CompactField(
     value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier, onSubmit: (() -> Unit)? = null
 ) {
     androidx.compose.foundation.text.BasicTextField(
