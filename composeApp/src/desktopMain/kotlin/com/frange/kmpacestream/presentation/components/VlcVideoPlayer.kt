@@ -226,7 +226,7 @@ fun VlcVideoPlayer(
 @Composable
 private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onClick),
+        Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.75f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
 }

@@ -177,7 +177,7 @@ fun AndroidVideoPlayer(
 @Composable
 private fun Round(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick),
+        Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.75f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
 }

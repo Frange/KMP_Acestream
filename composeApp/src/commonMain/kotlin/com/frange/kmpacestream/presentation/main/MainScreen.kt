@@ -655,7 +655,7 @@ private fun MainScreenContent(
                 onQuickInput = { quickInput = it },
                 tab = tab, onTab = { tab = it },
                 query = query, onQuery = { query = it },
-                canAddSecond = playing && everRendered && secondary == null,
+                canAddSecond = playing && secondary == null,
                 onAddSecond = { viewModel.playSecondary(it.id) },
                 onPlay = { play(it.id, it.name); quickInput = "" },
                 onPlayQuick = { play(quickInput) },
@@ -1176,7 +1176,9 @@ private fun ChannelRow(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
-        if (onAddSecond != null) IconTap(onAddSecond) { AppIcons.Plus(Accent, 14.dp) }
+        if (onAddSecond != null) IconTap(onAddSecond) {
+            Box(Modifier.size(22.dp).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) { AppIcons.Plus(Color.White, 13.dp) }
+        }
         IconTap(onToggleFavorite) {
             AppIcons.Star(if (item.isFavorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, item.isFavorite, 17.dp)
         }
@@ -1313,11 +1315,11 @@ private fun PaneChrome(title: String, onClose: () -> Unit) {
         Text(
             title, fontSize = 12.sp, maxLines = 1, color = Color.White,
             modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp))
-                .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp).widthIn(max = 220.dp)
+                .background(Color.Black.copy(alpha = 0.85f)).padding(horizontal = 8.dp, vertical = 3.dp).widthIn(max = 220.dp)
         )
         Box(
             Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.6f)).clickable(onClick = onClose),
+                .background(Color.Black.copy(alpha = 0.85f)).clickable(onClick = onClose),
             contentAlignment = Alignment.Center
         ) { AppIcons.Close(Color.White, 12.dp) }
     }
