@@ -2,12 +2,16 @@ package com.frange.kmpacestream.presentation.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import com.frange.kmpacestream.presentation.components.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,11 +35,14 @@ internal fun formatClock(ms: Long): String {
 }
 
 /**
- * Video-style transport bar for live streams. The thumb sits at the right end while live; dragging it
- * (or using ±10 s) asks the engine for a replay of the retained history, and the pill returns to live.
+ * Compact two-row transport bar for live streams.
+ * Row 1: channel name, id (+copy), history and network stats. Row 2: live pill, seek track, +-10 s.
  */
 @Composable
 fun LiveBar(
+    name: String,
+    id: String,
+    onCopyId: () -> Unit,
     timeshift: TimeshiftUiState,
     stats: AceStreamStats,
     onSeek: (Long) -> Unit,
@@ -44,63 +51,109 @@ fun LiveBar(
     modifier: Modifier = Modifier
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
+    val dragRef = remember { floatArrayOf(Float.NaN) }
     val canSeek = timeshift.canSeek && !timeshift.busy
     val start = timeshift.startMs.toFloat()
     val end = timeshift.endMs.toFloat().coerceAtLeast(start + 1f)
     val shown = (dragging ?: timeshift.positionMs.toFloat()).coerceIn(start, end)
     val behindMs = (end - shown).toLong()
     val isLiveNow = timeshift.isLive && dragging == null
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = if (isLiveNow) LiveRed else ReplayAmber
 
     Column(
         modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        // Row 1
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.widthIn(max = 260.dp)
+            )
+            SelectionContainer(Modifier.weight(1f, fill = false)) {
+                Text(id, fontSize = 11.sp, maxLines = 1, color = muted)
+            }
+            Box(
+                Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCopyId).padding(5.dp),
+                contentAlignment = Alignment.Center
+            ) { AppIcons.Copy(muted, 14.dp) }
+            Spacer(Modifier.weight(1f))
+            val sub = when {
+                timeshift.message != null -> timeshift.message
+                !timeshift.supported -> "Sin retroceso"
+                !timeshift.canSeek -> "Acumulando historial…"
+                else -> "Historial ${formatClock(timeshift.endMs - timeshift.startMs)}"
+            }
+            Text(sub ?: "", color = if (timeshift.message != null) ReplayAmber else muted, fontSize = 11.sp, maxLines = 1)
+            Text(
+                "↓ ${stats.downloadSpeedKbps} KB/s  ↑ ${stats.uploadSpeedKbps}  ● ${stats.peersCount}",
+                color = muted, fontSize = 11.sp, maxLines = 1
+            )
+        }
+
+        // Row 2
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatusPill(isLiveNow, behindMs, enabled = !isLiveNow && !timeshift.busy, onClick = onGoLive)
-
-            Slider(
-                value = shown,
-                onValueChange = { if (canSeek) dragging = it },
-                onValueChangeFinished = {
-                    dragging?.let { onSeek(it.toLong()) }
+            SeekTrack(
+                value = shown, start = start, end = end, enabled = canSeek, color = accent,
+                onChange = { dragRef[0] = it; dragging = it },
+                onFinished = {
+                    if (!dragRef[0].isNaN()) onSeek(dragRef[0].toLong())
+                    dragRef[0] = Float.NaN
                     dragging = null
                 },
-                valueRange = start..end,
-                enabled = canSeek,
-                modifier = Modifier.weight(1f).height(28.dp),
-                colors = SliderDefaults.colors(
-                    thumbColor = if (isLiveNow) LiveRed else ReplayAmber,
-                    activeTrackColor = if (isLiveNow) LiveRed else ReplayAmber,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.14f),
-                    disabledThumbColor = LiveRed,
-                    disabledActiveTrackColor = LiveRed.copy(alpha = 0.55f),
-                    disabledInactiveTrackColor = Color.White.copy(alpha = 0.14f)
-                )
+                modifier = Modifier.weight(1f)
             )
-
             SkipButton("−10 s", canSeek) { onSkip(-10_000) }
             SkipButton("+10 s", canSeek && !timeshift.isLive) { onSkip(10_000) }
         }
+    }
+}
 
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val sub = when {
-                timeshift.message != null -> timeshift.message
-                !timeshift.supported -> "Retroceso no disponible en este stream"
-                !timeshift.canSeek -> "Acumulando historial…"
-                else -> "Historial disponible: ${formatClock(timeshift.endMs - timeshift.startMs)}"
+/** Thin video-style seek track: filled up to the thumb, tap or drag to move. */
+@Composable
+private fun SeekTrack(
+    value: Float, start: Float, end: Float, enabled: Boolean, color: Color,
+    onChange: (Float) -> Unit, onFinished: () -> Unit, modifier: Modifier
+) {
+    var widthPx by remember { mutableStateOf(1f) }
+    val frac = ((value - start) / (end - start)).coerceIn(0f, 1f)
+    fun toValue(x: Float) = start + (x / widthPx).coerceIn(0f, 1f) * (end - start)
+    val thumb = 12.dp
+    val density = androidx.compose.ui.platform.LocalDensity.current
+
+    Box(
+        modifier
+            .height(24.dp)
+            .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(enabled, start, end) {
+                if (!enabled) return@pointerInput
+                detectTapGestures(onTap = { onChange(toValue(it.x)); onFinished() })
             }
-            Text(sub ?: "", color = if (timeshift.message != null) ReplayAmber else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            Text(
-                "↓ ${stats.downloadSpeedKbps} KB/s   ↑ ${stats.uploadSpeedKbps} KB/s   ● ${stats.peersCount} peers",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp
+            .pointerInput(enabled, start, end) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { onChange(toValue(it.x)) },
+                    onDragEnd = onFinished,
+                    onDragCancel = onFinished
+                ) { change, _ -> onChange(toValue(change.position.x)) }
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.14f)))
+        Box(
+            Modifier.fillMaxWidth(frac).height(4.dp).clip(RoundedCornerShape(2.dp))
+                .background(color.copy(alpha = if (enabled || frac >= 0.99f) 1f else 0.5f))
+        )
+        if (enabled) {
+            Box(
+                Modifier
+                    .offset { androidx.compose.ui.unit.IntOffset((frac * widthPx - with(density) { thumb.toPx() } / 2f).toInt(), 0) }
+                    .size(thumb).clip(CircleShape).background(color)
             )
         }
     }

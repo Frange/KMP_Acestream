@@ -15,6 +15,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -206,16 +209,16 @@ fun MainScreen(
                     currentId = currentId.takeIf { uiState is MainUiState.Playing || uiState is MainUiState.Loading },
                     quickInput = quickInput,
                     onQuickInput = { quickInput = it },
-                    tab = tab, onTab = { tab = it; groupFilter = null },
+                    tab = tab, onTab = { tab = it },
                     query = query, onQuery = { query = it },
-                    groupFilter = groupFilter, onGroupFilter = { groupFilter = it },
                     onPlay = { play(it.id, it.name); quickInput = "" },
                     onPlayQuick = { play(quickInput) },
                     onToggleFavorite = ::toggleFavorite,
                     onEdit = { toEdit = it; editName = it.name; editId = it.id; editGroup = it.group },
                     onCopy = { copy(it.id) },
+                    onUngroup = { assignGroup(it.id, "") },
                     onDelete = { item ->
-                        if (tab == 2) saveRecents(recents.filter { it.id != item.id })
+                        if (tab == 1) saveRecents(recents.filter { it.id != item.id })
                         else saveLibrary(library.filter { it.id != item.id })
                     },
                     onImport = { showImport = true }
@@ -246,29 +249,12 @@ fun MainScreen(
                     }
                 }
 
-                if (uiState is MainUiState.Playing) {
+                if (uiState is MainUiState.Playing && !isFullscreen) {
                     val now = library.find { it.id == currentId } ?: recents.find { it.id == currentId }
-                    Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-                            .padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(now?.name ?: "Reproduciendo", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        SelectionContainer(Modifier.weight(1f)) {
-                            Text(currentId, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Row(
-                            Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))
-                                .clickable { copy(currentId) }.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            AppIcons.Copy(MaterialTheme.colorScheme.onSurface, 13.dp)
-                            Text("Copiar ID", fontSize = 12.sp)
-                        }
-                    }
                     LiveBar(
+                        name = now?.name ?: "Reproduciendo",
+                        id = currentId,
+                        onCopyId = { copy(currentId) },
                         timeshift = timeshift,
                         stats = stats,
                         onSeek = viewModel::seekTo,
@@ -356,6 +342,11 @@ private fun EmptyPlayer() {
     }
 }
 
+private sealed interface SidebarRow {
+    data class Header(val key: String, val title: String, val count: Int, val expanded: Boolean, val star: Boolean) : SidebarRow
+    data class Channel(val key: String, val item: StreamItem, val indented: Boolean, val section: String) : SidebarRow
+}
+
 @Composable
 private fun Sidebar(
     library: List<StreamItem>,
@@ -367,68 +358,72 @@ private fun Sidebar(
     onQuickInput: (String) -> Unit,
     tab: Int, onTab: (Int) -> Unit,
     query: String, onQuery: (String) -> Unit,
-    groupFilter: String?, onGroupFilter: (String?) -> Unit,
     onPlay: (StreamItem) -> Unit,
     onPlayQuick: () -> Unit,
     onToggleFavorite: (StreamItem) -> Unit,
     onEdit: (StreamItem) -> Unit,
     onCopy: (StreamItem) -> Unit,
+    onUngroup: (StreamItem) -> Unit,
     onDelete: (StreamItem) -> Unit,
     onImport: () -> Unit
 ) {
-    val base = when (tab) {
-        0 -> library
-        1 -> library.filter { it.isFavorite }
-        else -> recents
-    }
-    val groups = when (tab) {
-        0 -> allGroups
-        1 -> base.map { it.group }.filter { it.isNotBlank() }.distinct()
-        else -> emptyList()
-    }
-    val shown = base.filter { item ->
-        (groupFilter == null || item.group == groupFilter) &&
-                (query.isBlank() || item.name.contains(query, true) || item.id.contains(query, true))
+    var expanded by remember { mutableStateOf(setOf<String>()) }
+    val searching = query.isNotBlank()
+    fun matches(i: StreamItem) = !searching || i.name.contains(query, true) || i.id.contains(query, true)
+
+    val rows: List<SidebarRow> = buildList {
+        if (tab == 1) {
+            recents.filter(::matches).forEach { add(SidebarRow.Channel("r|${it.id}", it, false, "")) }
+        } else {
+            val favs = library.filter { it.isFavorite && matches(it) }
+            val ungrouped = library.filter { it.group.isBlank() && matches(it) }
+            val flat = allGroups.isEmpty() && favs.isEmpty()
+            fun section(key: String, title: String, items: List<StreamItem>, star: Boolean = false) {
+                if (items.isEmpty() && searching) return
+                val open = searching || key in expanded
+                add(SidebarRow.Header(key, title, items.size, open, star))
+                if (open) items.forEach { add(SidebarRow.Channel("$key|${it.id}", it, true, key)) }
+            }
+            if (flat) ungrouped.forEach { add(SidebarRow.Channel("u|${it.id}", it, false, "")) }
+            else {
+                if (favs.isNotEmpty()) section("★", "Favoritos", favs, star = true)
+                allGroups.forEach { g -> section("g:$g", g, library.filter { it.group == g && matches(it) }) }
+                if (ungrouped.isNotEmpty()) section("∅", "Sin grupo", ungrouped)
+            }
+        }
     }
 
     Surface(Modifier.width(340.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Ace Player", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("${library.size} canales", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(
-                    Modifier.clip(RoundedCornerShape(10.dp)).background(Accent).clickable(onClick = onImport)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    AppIcons.Plus(Color.White, 14.dp)
-                    Text("Importar", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            // Quick open by ID / link
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SidebarField(quickInput, onQuickInput, "ID o acestream://…", Modifier.weight(1f))
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // ID field + play + import
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CompactField(quickInput, onQuickInput, "ID", Modifier.weight(1f), onSubmit = onPlayQuick)
                 Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
+                    Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
                         .background(if (quickInput.isNotBlank()) Accent else Color.White.copy(alpha = 0.08f))
                         .let { if (quickInput.isNotBlank()) it.clickable(onClick = onPlayQuick) else it },
                     contentAlignment = Alignment.Center
-                ) { AppIcons.Play(Color.White, 16.dp) }
+                ) { AppIcons.Play(Color.White, 14.dp) }
+                Row(
+                    Modifier.height(34.dp).clip(RoundedCornerShape(8.dp)).background(Accent.copy(alpha = 0.16f))
+                        .clickable(onClick = onImport).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    AppIcons.Plus(Accent, 12.dp)
+                    Text("Importar", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
 
             // Tabs
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.05f)).padding(3.dp)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.05f)).padding(3.dp)
             ) {
-                listOf("Canales", "Favoritos", "Recientes").forEachIndexed { i, label ->
+                listOf("Grupos", "Recientes").forEachIndexed { i, label ->
                     Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                        Modifier.weight(1f).clip(RoundedCornerShape(7.dp))
                             .background(if (tab == i) Color.White.copy(alpha = 0.12f) else Color.Transparent)
-                            .clickable { onTab(i) }.padding(vertical = 7.dp),
+                            .clickable { onTab(i) }.padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -440,65 +435,149 @@ private fun Sidebar(
                 }
             }
 
-            SidebarField(query, onQuery, "Buscar canal…", Modifier.fillMaxWidth())
-
-            if (tab != 2) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (groups.isNotEmpty()) item { GroupChip("Todos", groupFilter == null) { onGroupFilter(null) } }
-                    items(groups) { g -> GroupChip(g, groupFilter == g) { onGroupFilter(if (groupFilter == g) null else g) } }
-                    item { GroupChip("＋ Grupos", false, onClick = onManageGroups) }
+            // Search + manage groups
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CompactField(query, onQuery, "Buscar canal…", Modifier.weight(1f))
+                if (tab == 0) Row(
+                    Modifier.height(34.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.07f))
+                        .clickable(onClick = onManageGroups).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    AppIcons.Edit(MaterialTheme.colorScheme.onSurface, 12.dp)
+                    Text("Grupos", fontSize = 12.sp)
                 }
             }
 
-            if (shown.isEmpty()) {
+            if (rows.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
                         when {
-                            query.isNotBlank() -> "Sin resultados"
-                            tab == 1 -> "Marca canales con la estrella"
-                            tab == 2 -> "Aún no has visto nada"
+                            searching -> "Sin resultados"
+                            tab == 1 -> "Aún no has visto nada"
                             else -> "Importa una lista para empezar"
                         },
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             } else {
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    items(shown, key = { it.id }) { item ->
-                        val playing = item.id == currentId
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(if (playing) Accent.copy(alpha = 0.16f) else Color.Transparent)
-                                .clickable { onPlay(item) }.padding(horizontal = 8.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ChannelAvatar(item)
-                            Column(Modifier.weight(1f)) {
-                                Text(item.name, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                                    color = if (playing) Accent else MaterialTheme.colorScheme.onSurface)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    items(rows, key = {
+                        when (it) {
+                            is SidebarRow.Header -> "h|${it.key}"
+                            is SidebarRow.Channel -> it.key
+                        }
+                    }) { row ->
+                        when (row) {
+                            is SidebarRow.Header -> Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                    .clickable { expanded = if (row.key in expanded) expanded - row.key else expanded + row.key }
+                                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AppIcons.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, row.expanded, 12.dp)
+                                if (row.star) AppIcons.Star(Gold, true, 14.dp)
                                 Text(
-                                    item.id,
-                                    maxLines = 1, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    row.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f)
                                 )
-                                if (item.group.isNotBlank()) Text(
-                                    item.group, maxLines = 1, fontSize = 10.sp,
-                                    color = Accent.copy(alpha = 0.8f)
-                                )
+                                Text("${row.count}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconTap({ onCopy(item) }) { AppIcons.Copy(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
-                            IconTap({ onEdit(item) }) { AppIcons.Edit(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
-                            IconTap({ onDelete(item) }) { AppIcons.Close(MaterialTheme.colorScheme.onSurfaceVariant, 13.dp) }
-                            IconTap({ onToggleFavorite(item) }) {
-                                AppIcons.Star(if (item.isFavorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, item.isFavorite, 18.dp)
-                            }
+                            is SidebarRow.Channel -> ChannelRow(
+                                item = row.item,
+                                indented = row.indented,
+                                playing = row.item.id == currentId,
+                                inGroup = row.section.startsWith("g:"),
+                                recentsTab = tab == 1,
+                                onPlay = { onPlay(row.item) },
+                                onToggleFavorite = { onToggleFavorite(row.item) },
+                                onEdit = { onEdit(row.item) },
+                                onCopy = { onCopy(row.item) },
+                                onUngroup = { onUngroup(row.item) },
+                                onDelete = { onDelete(row.item) }
+                            )
                         }
                     }
                 }
             }
+
+            Text(
+                "${library.size} canales", fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)
+            )
         }
     }
+}
+
+@Composable
+private fun ChannelRow(
+    item: StreamItem, indented: Boolean, playing: Boolean, inGroup: Boolean, recentsTab: Boolean,
+    onPlay: () -> Unit, onToggleFavorite: () -> Unit, onEdit: () -> Unit, onCopy: () -> Unit,
+    onUngroup: () -> Unit, onDelete: () -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (indented) 14.dp else 0.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (playing) Accent.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(onClick = onPlay).padding(start = 6.dp, end = 2.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        ChannelAvatar(item, size = 32)
+        Column(Modifier.weight(1f)) {
+            Text(
+                item.name, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                color = if (playing) Accent else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                item.id, maxLines = 1, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+        IconTap(onToggleFavorite) {
+            AppIcons.Star(if (item.isFavorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, item.isFavorite, 17.dp)
+        }
+        Box {
+            IconTap({ menu = true }) { AppIcons.MoreVert(MaterialTheme.colorScheme.onSurfaceVariant, 16.dp) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Copiar ID") }, onClick = { menu = false; onCopy() })
+                DropdownMenuItem(text = { Text("Editar…") }, onClick = { menu = false; onEdit() })
+                if (inGroup) DropdownMenuItem(text = { Text("Quitar de «${item.group}»") }, onClick = { menu = false; onUngroup() })
+                DropdownMenuItem(
+                    text = { Text(if (recentsTab) "Quitar de recientes" else "Eliminar de la lista") },
+                    onClick = { menu = false; onDelete() }
+                )
+            }
+        }
+    }
+}
+
+/** Slim single-line text field (34 dp) used for the id and search inputs. */
+@Composable
+private fun CompactField(
+    value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier, onSubmit: (() -> Unit)? = null
+) {
+    androidx.compose.foundation.text.BasicTextField(
+        value = value, onValueChange = onChange, singleLine = true,
+        textStyle = TextStyle(fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
+        modifier = modifier.height(34.dp).onPreviewKeyEvent {
+            if (onSubmit != null && it.key == androidx.compose.ui.input.key.Key.Enter &&
+                it.type == androidx.compose.ui.input.key.KeyEventType.KeyDown
+            ) { onSubmit(); true } else false
+        },
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f))
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                inner()
+            }
+        }
+    )
 }
 
 @Composable

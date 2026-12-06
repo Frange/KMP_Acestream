@@ -163,12 +163,18 @@ fun VlcVideoPlayer(
                         player?.audio()?.isMute = false
                         player?.audio()?.setVolume(it.toInt())
                     },
-                    valueRange = 0f..100f,
-                    modifier = Modifier.width(110.dp),
+                    valueRange = 0f..150f,
+                    modifier = Modifier.width(120.dp),
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White, activeTrackColor = Color.White,
                         inactiveTrackColor = Color.White.copy(alpha = 0.25f)
                     )
+                )
+
+                Text(
+                    "${if (muted) 0 else volume.toInt()}%",
+                    color = if (volume > 100f && !muted) Color(0xFFFFB020) else Color.White.copy(alpha = 0.85f),
+                    fontSize = 12.sp, modifier = Modifier.widthIn(min = 38.dp)
                 )
 
                 Spacer(Modifier.weight(1f))

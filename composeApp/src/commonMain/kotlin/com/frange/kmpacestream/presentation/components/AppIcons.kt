@@ -126,4 +126,25 @@ object AppIcons {
         drawRoundRect(color, Offset(w * 0.12f, h * 0.12f), Size(w * 0.5f, h * 0.55f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = st)
         drawRoundRect(color, Offset(w * 0.38f, h * 0.33f), Size(w * 0.5f, h * 0.55f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = st)
     }
+
+    @Composable
+    fun Chevron(color: Color, expanded: Boolean, size: Dp = 14.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.14f
+        if (expanded) {
+            drawLine(color, Offset(w * 0.15f, h * 0.35f), Offset(w * 0.5f, h * 0.7f), sw, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.85f, h * 0.35f), Offset(w * 0.5f, h * 0.7f), sw, StrokeCap.Round)
+        } else {
+            drawLine(color, Offset(w * 0.35f, h * 0.15f), Offset(w * 0.7f, h * 0.5f), sw, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.35f, h * 0.85f), Offset(w * 0.7f, h * 0.5f), sw, StrokeCap.Round)
+        }
+    }
+
+    @Composable
+    fun MoreVert(color: Color, size: Dp = 16.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        for (y in listOf(0.2f, 0.5f, 0.8f)) drawCircle(color, w * 0.09f, Offset(w * 0.5f, h * y))
+    }
 }
