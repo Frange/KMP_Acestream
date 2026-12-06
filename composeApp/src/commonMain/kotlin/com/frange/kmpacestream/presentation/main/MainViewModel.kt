@@ -35,6 +35,10 @@ class MainViewModel(
     private val _timeshift = MutableStateFlow(TimeshiftUiState())
     val timeshift: StateFlow<TimeshiftUiState> = _timeshift.asStateFlow()
 
+    private val _engineUp = MutableStateFlow(true)
+    /** Whether the local engine answered its health check when the current stream was requested. */
+    val engineUp: StateFlow<Boolean> = _engineUp.asStateFlow()
+
     private var client: TimeshiftClient? = null
     private var pollJob: Job? = null
     private var generation = 0L
@@ -50,6 +54,14 @@ class MainViewModel(
 
         viewModelScope.launch {
             _uiState.value = MainUiState.Loading
+            _engineUp.value = engineHealthy()
+            // The engine may be (re)starting: give it a few seconds before asking for the stream
+            var waited = 0
+            while (!_engineUp.value && waited < 12_000) {
+                delay(500)
+                waited += 500
+                _engineUp.value = engineHealthy()
+            }
             when (val result = aceStreamRepository.getStreamUrl(contentId.trim())) {
                 is Result.Success -> {
                     val info = result.data
@@ -61,6 +73,19 @@ class MainViewModel(
                 }
                 is Result.Error -> _uiState.value = MainUiState.Error(result.error)
             }
+        }
+    }
+
+    private suspend fun engineHealthy(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val c = URL("http://127.0.0.1:6878/healthz").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 800
+            c.readTimeout = 800
+            val ok = c.responseCode == 200
+            c.disconnect()
+            ok
+        } catch (_: Exception) {
+            false
         }
     }
 

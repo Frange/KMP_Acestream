@@ -26,11 +26,13 @@ private fun mb(bytes: Long) = "%.1f MB".format(bytes / 1_048_576.0)
  * Progress panel shown over the player until the first video frame appears.
  * Reports which stage the connection is in, so a stalled stream can be told apart from a slow one.
  *
- * @param engineReady false while the engine is still resolving the stream (before a playback URL exists).
+ * @param engineUp the local engine answered its health check.
+ * @param resolving the engine is still looking the stream up (no playback URL yet).
  */
 @Composable
 fun ConnectionOverlay(
-    engineReady: Boolean,
+    engineUp: Boolean,
+    resolving: Boolean,
     elapsedSec: Int,
     stats: AceStreamStats,
     modifier: Modifier = Modifier
@@ -39,8 +41,10 @@ fun ConnectionOverlay(
     val hasData = stats.downloadedBytes > 0 || stats.downloadSpeedKbps > 0
 
     data class Step(val label: String, val done: Boolean, val detail: String = "")
+    val engineReady = engineUp && !resolving
     val steps = listOf(
-        Step("Motor", engineReady, if (engineReady) "listo" else "iniciando…"),
+        Step("Motor", engineUp, if (engineUp) "activo" else "no responde, reiniciando…"),
+        Step("Canal", engineUp && !resolving, if (!engineUp) "" else if (resolving) "localizando en la red…" else "encontrado"),
         Step("Fuentes", hasPeers, if (hasPeers) "${stats.peersCount} peers" else if (engineReady) "buscando…" else ""),
         Step(
             "Datos", hasData,
@@ -51,7 +55,8 @@ fun ConnectionOverlay(
     val current = steps.indexOfFirst { !it.done }
 
     val warning = when {
-        !engineReady && elapsedSec >= 15 -> "El motor tarda más de lo normal en responder."
+        !engineUp && elapsedSec >= 8 -> "El motor no responde. Se está intentando reiniciar."
+        resolving && engineUp && elapsedSec >= 20 -> "El motor tarda más de lo normal en localizar el canal."
         engineReady && !hasPeers && elapsedSec >= 45 ->
             "Sin peers tras ${elapsedSec}s. Es probable que el canal esté caído o no tenga emisores."
         engineReady && !hasPeers && elapsedSec >= 20 ->
@@ -86,7 +91,7 @@ fun ConnectionOverlay(
                         )
                     )
                     Text(step.label, fontSize = 12.sp, color = Color.White.copy(alpha = if (step.done || i == current) 0.95f else 0.45f),
-                        modifier = Modifier.width(54.dp))
+                        modifier = Modifier.width(60.dp))
                     Text(step.detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

@@ -33,7 +33,9 @@ data class StreamItem(
     val group: String = "",
     val logo: String = "",
     /** True once this link has connected and rendered video at least once. */
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    /** Times this link failed to load since it last worked. */
+    val failures: Int = 0
 )
 
 @Serializable

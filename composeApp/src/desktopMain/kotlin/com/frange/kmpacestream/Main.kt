@@ -80,6 +80,7 @@ fun registerWindowsProtocol() {
 }
 
 private var engineProcess: Process? = null
+private var shutdownHookAdded = false
 
 private fun engineResourceDir(): File? {
     val os = System.getProperty("os.name").lowercase()
@@ -140,12 +141,15 @@ fun startAceStreamEngine() {
             put("OUTPACE_HISTORY_TOTAL_BYTES", "402653184")
         }
         engineProcess = pb.start()
-        Runtime.getRuntime().addShutdownHook(Thread {
-            engineProcess?.let { p ->
-                p.destroy()
-                if (!p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
-            }
-        })
+        if (!shutdownHookAdded) {
+            shutdownHookAdded = true
+            Runtime.getRuntime().addShutdownHook(Thread {
+                engineProcess?.let { p ->
+                    p.destroy()
+                    if (!p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
+                }
+            })
+        }
         println("LOG-ENGINE: Outpace iniciado (${exe.absolutePath}), log en ${logFile.absolutePath}")
         Thread.sleep(1500)
     } catch (e: Exception) {
@@ -174,6 +178,22 @@ fun main(args: Array<String>) {
 
     registerWindowsProtocol()
     startAceStreamEngine()
+    // Keep the engine alive: if it exits for any reason (crash, killed), start it again
+    Thread({
+        while (true) {
+            try {
+                Thread.sleep(3000)
+                val p = engineProcess
+                if (p != null && !p.isAlive) {
+                    println("LOG-ENGINE: el motor terminó (código ${p.exitValue()}); reiniciando")
+                    startAceStreamEngine()
+                }
+            } catch (_: InterruptedException) {
+                return@Thread
+            } catch (_: Exception) {
+            }
+        }
+    }, "engine-watchdog").apply { isDaemon = true }.start()
 
     var pendingUri: String? = launchLink
     if (pendingUri != null) {

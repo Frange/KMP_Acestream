@@ -43,6 +43,7 @@ import org.koin.compose.viewmodel.koinViewModel
 private val Accent = Color(0xFF4C8DFF)
 private val Gold = Color(0xFFFFC53D)
 private val VerifiedGreen = Color(0xFF3DDC84)
+private val FailRed = Color(0xFFFF5C6C)
 
 /** Centers text inside its line box so text and icons share the same optical center in rows. */
 private val CenteredLines = androidx.compose.ui.text.style.LineHeightStyle(
@@ -127,6 +128,7 @@ private fun MainScreenContent(
         val uiState by viewModel.uiState.collectAsState()
         val timeshift by viewModel.timeshift.collectAsState()
         val stats by viewModel.stats.collectAsState()
+        val engineUp by viewModel.engineUp.collectAsState()
 
         var library by remember { mutableStateOf(getInitialStreamList()) }
         var recents by remember { mutableStateOf(StreamFavoritesManager.loadRecents()) }
@@ -146,6 +148,8 @@ private fun MainScreenContent(
         var update by remember { mutableStateOf<UpdateInfo?>(null) }
         var startedAt by remember { mutableLongStateOf(0L) }
         var everRendered by remember { mutableStateOf(false) }
+        var attempt by remember { mutableIntStateOf(0) }
+        var failureCounted by remember { mutableStateOf(false) }
         var clockMs by remember { mutableLongStateOf(0L) }
         val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
         var query by remember { mutableStateOf("") }
@@ -269,6 +273,8 @@ private fun MainScreenContent(
             currentId = clean
             startedAt = System.currentTimeMillis()
             everRendered = false
+            failureCounted = false
+            attempt++
             viewModel.playContent(clean)
             val known = library.find { it.id == clean } ?: recents.find { it.id == clean }
             val item = (known ?: StreamItem(clean, name ?: clean)).let { if (name != null) it.copy(name = name) else it }
@@ -276,9 +282,16 @@ private fun MainScreenContent(
         }
 
         fun markVerified(id: String) {
-            fun mark(l: List<StreamItem>) = l.map { if (it.id == id && !it.verified) it.copy(verified = true) else it }
-            if (library.any { it.id == id && !it.verified }) saveLibrary(mark(library))
-            if (recents.any { it.id == id && !it.verified }) saveRecents(mark(recents))
+            fun mark(l: List<StreamItem>) =
+                l.map { if (it.id == id && (!it.verified || it.failures > 0)) it.copy(verified = true, failures = 0) else it }
+            if (library.any { it.id == id && (!it.verified || it.failures > 0) }) saveLibrary(mark(library))
+            if (recents.any { it.id == id && (!it.verified || it.failures > 0) }) saveRecents(mark(recents))
+        }
+
+        fun markFailed(id: String) {
+            fun mark(l: List<StreamItem>) = l.map { if (it.id == id) it.copy(failures = it.failures + 1) else it }
+            if (library.any { it.id == id }) saveLibrary(mark(library))
+            if (recents.any { it.id == id }) saveRecents(mark(recents))
         }
 
         fun toggleFavorite(item: StreamItem) {
@@ -292,8 +305,8 @@ private fun MainScreenContent(
         fun applyRemote(json: String): Int {
             val items = StreamImporter.parse(json)
             if (items.isEmpty()) return 0
-            val seen = (library + recents).filter { it.verified }.map { it.id }.toSet()
-            saveLibrary(items.map { it.copy(verified = it.id in seen) })
+            val known = (library + recents).associateBy { it.id }
+            saveLibrary(items.map { it.copy(verified = known[it.id]?.verified == true, failures = known[it.id]?.failures ?: 0) })
             val order = (LibrarySync.groupOrder(json) + items.map { it.group }).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
             saveExtraGroups(order)
             return items.size
@@ -372,14 +385,30 @@ private fun MainScreenContent(
                 onBack = { showImport = false },
                 onImport = { items, replace ->
                     val favs = library.filter { it.isFavorite }.map { it.id }.toSet()
-                    val seen = (library + recents).filter { it.verified }.map { it.id }.toSet()
-                    val merged = items.map { it.copy(isFavorite = it.isFavorite || it.id in favs, verified = it.id in seen) }
+                    val known = (library + recents).associateBy { it.id }
+                    val merged = items.map { it.copy(isFavorite = it.isFavorite || it.id in favs, verified = known[it.id]?.verified == true, failures = known[it.id]?.failures ?: 0) }
                     saveLibrary(if (replace) merged else (library + merged.filter { n -> library.none { it.id == n.id } }))
                     tab = 0; groupFilter = null; query = ""
                     showImport = false
                 }
             )
             return
+        }
+
+        // A link that errors, or shows no video after 45 s, counts as one failure
+        LaunchedEffect(uiState is MainUiState.Error) {
+            if (uiState is MainUiState.Error && !failureCounted && currentId.isNotBlank()) {
+                failureCounted = true
+                markFailed(currentId)
+            }
+        }
+        LaunchedEffect(attempt) {
+            if (attempt == 0) return@LaunchedEffect
+            kotlinx.coroutines.delay(45_000)
+            if (!everRendered && !failureCounted && uiState !is MainUiState.Idle && currentId.isNotBlank()) {
+                failureCounted = true
+                markFailed(currentId)
+            }
         }
 
         val playing = uiState is MainUiState.Playing
@@ -400,7 +429,7 @@ private fun MainScreenContent(
             ) {
                 when (val state = uiState) {
                     is MainUiState.Idle -> EmptyPlayer()
-                    is MainUiState.Loading -> ConnectionOverlay(false, elapsedSec, stats)
+                    is MainUiState.Loading -> ConnectionOverlay(engineUp, true, elapsedSec, stats)
                     is MainUiState.Error -> Text(state.error.toUiText(), color = MaterialTheme.colorScheme.error)
                     is MainUiState.Playing -> {
                         key(state.streamUrl) {
@@ -414,7 +443,7 @@ private fun MainScreenContent(
                             )
                         }
                         if (!everRendered) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                            ConnectionOverlay(true, elapsedSec, stats)
+                            ConnectionOverlay(true, false, elapsedSec, stats)
                         }
                     }
                 }
@@ -921,7 +950,13 @@ private fun ChannelRow(
                     color = if (playing) Accent else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (item.verified) AppIcons.Check(VerifiedGreen, 13.dp)
+                if (item.failures > 0) Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    AppIcons.Close(FailRed, 10.dp)
+                    Text("${item.failures}", fontSize = 11.sp, color = FailRed, fontWeight = FontWeight.Bold)
+                } else if (item.verified) AppIcons.Check(VerifiedGreen, 13.dp)
             }
             Text(
                 item.id, maxLines = 1, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
