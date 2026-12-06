@@ -12,5 +12,6 @@ data class AceStreamResponseDto(
 @Serializable
 data class AceStreamPlaybackDataDto(
     @SerialName("playback_url") val playbackUrl: String,
-    @SerialName("stat_url") val statUrl: String? = null
+    @SerialName("stat_url") val statUrl: String? = null,
+    @SerialName("command_url") val commandUrl: String? = null
 )

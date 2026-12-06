@@ -15,7 +15,9 @@ data class AceStreamStats(
 @Serializable
 data class StreamInfo(
     val playbackUrl: String,
-    val statUrl: String? = null
+    val statUrl: String? = null,
+    /** Outpace control endpoint (timeshift_status / timeshift_seek / timeshift_live). */
+    val commandUrl: String? = null
 )
 
 @Serializable
@@ -23,7 +25,9 @@ data class StreamItem(
     val id: String,
     val name: String,
     val isFavorite: Boolean = false,
-    val lastPlayed: Long? = null
+    val lastPlayed: Long? = null,
+    val group: String = "",
+    val logo: String = ""
 )
 
 @Serializable

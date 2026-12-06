@@ -13,8 +13,6 @@ import org.koin.core.context.startKoin
 import java.awt.Dimension
 import java.awt.Desktop
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import com.sun.jna.Platform
 
 fun registerWindowsProtocol() {
@@ -70,69 +68,55 @@ fun registerWindowsProtocol() {
     }
 }
 
-fun startAceStreamEngine() {
+private var engineProcess: Process? = null
+
+private fun engineResourceDir(): File? {
     val os = System.getProperty("os.name").lowercase()
+    val arch = System.getProperty("os.arch").lowercase()
+    val isArm = arch.contains("aarch64") || arch.contains("arm64")
+    val sub = when {
+        os.contains("win") -> "windows-x64"
+        os.contains("mac") -> if (isArm) "macos-arm64" else "macos-x64"
+        else -> return null
+    }
+    // Packaged app: compose.application.resources.dir; dev run: source tree
+    val root = System.getProperty("compose.application.resources.dir")
+        ?.let { File(it) }
+        ?: File("composeApp/src/desktopMain/resources")
+    // Compose flattens the per-OS folder into the root; fall back to the source layout
+    return listOf(root, File(root, sub)).firstOrNull {
+        File(it, "outpace").exists() || File(it, "outpace.exe").exists()
+    }
+}
 
-    when {
-        os.contains("win") -> {
-            try {
-                val engineDir = File(System.getProperty("java.io.tmpdir"), "kmp-acestream-engine")
-                if (!engineDir.exists()) engineDir.mkdirs()
-
-                val winExecutable = File(engineDir, "ace_engine.exe")
-
-                if (!winExecutable.exists()) {
-                    object {}::class.java.getResourceAsStream("/engine_win/ace_engine.exe")
-                        ?.use { input ->
-                            Files.copy(
-                                input,
-                                winExecutable.toPath(),
-                                StandardCopyOption.REPLACE_EXISTING
-                            )
-                        }
-                }
-
-                if (winExecutable.exists()) {
-                    ProcessBuilder(winExecutable.absolutePath, "--g2g-port", "6878")
-                        .directory(engineDir)
-                        .start()
-                    println("LOG-ENGINE: Ace Stream Engine iniciado en Windows desde la ruta temporal.")
-                } else {
-                    println("LOG-ENGINE: Error: No se pudo extraer el ejecutable de Ace Stream desde los recursos.")
-                }
-            } catch (e: Exception) {
-                println("LOG-ENGINE-ERROR: Error en Windows: ${e.message}")
-            }
+fun startAceStreamEngine() {
+    try {
+        val dir = engineResourceDir() ?: run {
+            println("LOG-ENGINE: Plataforma sin engine Outpace empaquetado.")
+            return
         }
-
-        os.contains("mac") || os.contains("darwin") -> {
-            try {
-                val dockerPath = listOf(
-                    "/usr/local/bin/docker",
-                    "/opt/homebrew/bin/docker",
-                    "/usr/bin/docker",
-                    "docker"
-                ).firstOrNull { File(it).exists() } ?: "docker"
-
-                val startProcess = ProcessBuilder(dockerPath, "start", "kmp-acestream").start()
-                val exitCode = startProcess.waitFor()
-
-                if (exitCode != 0) {
-                    println("LOG-ENGINE: Creando nuevo contenedor Docker kmp-acestream...")
-                    ProcessBuilder(
-                        "/bin/sh", "-c",
-                        "docker run -d --name kmp-acestream -p 6878:6878 local-acestream"
-                    ).start()
-                } else {
-                    println("LOG-ENGINE: Contenedor kmp-acestream reanudado correctamente.")
-                }
-
-                Thread.sleep(2000)
-
-            } catch (e: Exception) {
-                println("LOG-ENGINE-ERROR: Error iniciando Docker en macOS: ${e.message}")
-            }
+        val exe = File(dir, if (File(dir, "outpace.exe").exists()) "outpace.exe" else "outpace")
+        if (!exe.exists()) {
+            println("LOG-ENGINE: No se encuentra ${exe.absolutePath}")
+            return
         }
+        exe.setExecutable(true)
+        val logFile = File(System.getProperty("java.io.tmpdir"), "kmp-acestream-outpace.log")
+        val pb = ProcessBuilder(exe.absolutePath, "serve")
+            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
+        // In-memory rewind history for the seek bar (~10 min or 256 MiB per stream)
+        pb.environment().apply {
+            put("OUTPACE_HISTORY_SECONDS", "600")
+            put("OUTPACE_HISTORY_BYTES", "268435456")
+            put("OUTPACE_HISTORY_TOTAL_BYTES", "402653184")
+        }
+        engineProcess = pb.start()
+        Runtime.getRuntime().addShutdownHook(Thread { engineProcess?.destroy() })
+        println("LOG-ENGINE: Outpace iniciado (${exe.absolutePath}), log en ${logFile.absolutePath}")
+        Thread.sleep(1500)
+    } catch (e: Exception) {
+        println("LOG-ENGINE-ERROR: No se pudo iniciar Outpace: ${e.message}")
     }
 }
 
@@ -161,6 +145,7 @@ fun main(args: Array<String>) {
                 if (!uriString.isNullOrBlank()) {
                     println("LOG-URI: ¡URI recibida en caliente por AWT OpenURIHandler! -> $uriString")
                     pendingUri = uriString
+                    com.frange.kmpacestream.presentation.main.LaunchLinks.pending.value = uriString
                 }
             }
             println("LOG-AWT: APP_OPEN_URI registrado correctamente.")
@@ -170,6 +155,8 @@ fun main(args: Array<String>) {
     } catch (e: Exception) {
         println("LOG-AWT-ERROR: No se pudo registrar el manejador de URIs de AWT: ${e.message}")
     }
+
+    pendingUri?.let { com.frange.kmpacestream.presentation.main.LaunchLinks.pending.value = it }
 
     application {
         if (GlobalContext.getOrNull() == null) {

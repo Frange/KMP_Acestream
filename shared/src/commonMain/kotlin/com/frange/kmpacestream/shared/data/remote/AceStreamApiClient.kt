@@ -15,4 +15,12 @@ class AceStreamApiClient(private val client: HttpClient) {
             parameter("format", "json")
         }.body()
     }
+
+    /** HLS session (supports Outpace timeshift through the returned command_url). */
+    suspend fun getManifest(contentId: String): AceStreamResponseDto {
+        return client.get("$baseUrl/ace/manifest.m3u8") {
+            parameter("id", contentId)
+            parameter("format", "json")
+        }.body()
+    }
 }

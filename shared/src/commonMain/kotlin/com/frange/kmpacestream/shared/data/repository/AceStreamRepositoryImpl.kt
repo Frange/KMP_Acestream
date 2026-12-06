@@ -29,18 +29,28 @@ class AceStreamRepositoryImpl(
         }
 
         return try {
-            val response = apiClient.getStream(cleanId)
-            val playbackUrl = response.response?.playbackUrl ?: response.response?.statUrl
+            // HLS first (enables rewind); fall back to the plain MPEG-TS stream.
+            val hls = try {
+                apiClient.getManifest(cleanId).response
+            } catch (e: TimeoutCancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            val response = if (hls == null) apiClient.getStream(cleanId) else null
+            val data = hls ?: response?.response
+            val playbackUrl = data?.playbackUrl ?: data?.statUrl
 
             if (playbackUrl != null) {
                 Result.Success(
                     StreamInfo(
                         playbackUrl = playbackUrl,
-                        statUrl = response.response?.statUrl
+                        statUrl = data?.statUrl,
+                        commandUrl = hls?.commandUrl
                     )
                 )
             } else {
-                println("AceStream Engine Error: ${response.error}")
+                println("AceStream Engine Error: ${response?.error}")
                 Result.Error(NetworkError.ServerError)
             }
         } catch (e: TimeoutCancellationException) {

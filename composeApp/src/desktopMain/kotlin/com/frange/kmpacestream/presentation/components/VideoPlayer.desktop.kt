@@ -12,21 +12,17 @@ actual fun VideoPlayer(
     onToggleFullScreen: () -> Unit,
     modifier: Modifier
 ) {
-    if (Platform.isWindows()) {
-        WindowsVideoPlayer(
-            url = url,
-            initialBufferSeconds = initialBufferSeconds,
-            onBufferChanged = onBufferChanged,
-            onToggleFullScreen = onToggleFullScreen,
-            modifier = modifier
-        )
-    } else {
-        MacVideoPlayer(
-            url = url,
-            initialBufferSeconds = initialBufferSeconds,
-            onBufferChanged = onBufferChanged,
-            onToggleFullScreen = onToggleFullScreen,
-            modifier = modifier
-        )
+    val args = buildList {
+        add("--no-video-title-show")
+        add("--no-osd")
+        // Windows has had decoding/render problems with hardware acceleration; keep it off there.
+        if (Platform.isWindows()) add("--avcodec-hw=none") else add("--avcodec-hw=any")
     }
+    VlcVideoPlayer(
+        url = url,
+        vlcArgs = args,
+        networkCachingMs = initialBufferSeconds.coerceAtLeast(1) * 1000,
+        onToggleFullScreen = onToggleFullScreen,
+        modifier = modifier
+    )
 }

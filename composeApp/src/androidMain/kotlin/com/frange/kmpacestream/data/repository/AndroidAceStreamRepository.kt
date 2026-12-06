@@ -14,8 +14,7 @@ class AndroidAceStreamRepository(
         val result = controller.startSession(contentId)
 
         return if (result.isSuccess) {
-            val playbackUrl = result.getOrThrow()
-            Result.Success(StreamInfo(playbackUrl = playbackUrl))
+            Result.Success(result.getOrThrow())
         } else {
             val errorMessage = result.exceptionOrNull()?.message ?: ""
 

@@ -1,0 +1,188 @@
+package com.frange.kmpacestream.presentation.components
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.ImageInfo
+import uk.co.caprica.vlcj.factory.MediaPlayerFactory
+import uk.co.caprica.vlcj.player.embedded.EmbeddedMediaPlayer
+import uk.co.caprica.vlcj.player.embedded.videosurface.CallbackVideoSurface
+import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormat
+import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormatCallback
+import uk.co.caprica.vlcj.player.embedded.videosurface.callback.RenderCallback
+import uk.co.caprica.vlcj.player.embedded.videosurface.callback.format.RV32BufferFormat
+import java.nio.ByteBuffer
+import javax.swing.SwingUtilities
+
+/**
+ * VLC-backed player for desktop. VLC renders into memory (RV32 = BGRA) and each frame is handed to
+ * Compose as a Skia bitmap. Needs the `jdk.unsupported` runtime module (vlcj uses sun.misc.Unsafe).
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun VlcVideoPlayer(
+    url: String,
+    vlcArgs: List<String>,
+    networkCachingMs: Int,
+    onToggleFullScreen: () -> Unit,
+    modifier: Modifier
+) {
+    var frame by remember { mutableStateOf<ImageBitmap?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var player by remember { mutableStateOf<EmbeddedMediaPlayer?>(null) }
+    var playing by remember { mutableStateOf(true) }
+    var muted by remember { mutableStateOf(false) }
+    var volume by remember { mutableFloatStateOf(100f) }
+    var lastMove by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    DisposableEffect(url) {
+        var factory: MediaPlayerFactory? = null
+        var mp: EmbeddedMediaPlayer? = null
+        try {
+            factory = MediaPlayerFactory(*vlcArgs.toTypedArray())
+            mp = factory.mediaPlayers().newEmbeddedMediaPlayer()
+
+            val format = object : BufferFormatCallback {
+                override fun getBufferFormat(sourceWidth: Int, sourceHeight: Int): BufferFormat =
+                    RV32BufferFormat(sourceWidth, sourceHeight)
+
+                override fun allocatedBuffers(buffers: Array<out ByteBuffer>?) {}
+            }
+            val render = RenderCallback { _, buffers, fmt ->
+                if (buffers.isNullOrEmpty() || fmt == null) return@RenderCallback
+                try {
+                    val w = fmt.width
+                    val h = fmt.height
+                    val src = buffers[0]
+                    val bytes = ByteArray(w * h * 4)
+                    src.rewind()
+                    src.get(bytes, 0, bytes.size.coerceAtMost(src.remaining()))
+                    val bmp = Bitmap()
+                    bmp.installPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, w * 4)
+                    val image = bmp.asComposeImageBitmap()
+                    SwingUtilities.invokeLater { frame = image }
+                } catch (e: Exception) {
+                    SwingUtilities.invokeLater { error = "Error de render: ${e.message}" }
+                }
+            }
+            mp.videoSurface().set(CallbackVideoSurface(format, render, true, null))
+            mp.media().play(url, ":network-caching=$networkCachingMs")
+            player = mp
+        } catch (e: Throwable) {
+            error = "No se pudo iniciar VLC: ${e.message}"
+        }
+        onDispose {
+            player = null
+            try {
+                mp?.controls()?.stop()
+                mp?.release()
+                factory?.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(500)
+        }
+    }
+    val controlsVisible = !playing || now - lastMove < 3000
+
+    Box(
+        modifier
+            .background(Color.Black)
+            .onPointerEvent(PointerEventType.Move) { lastMove = System.currentTimeMillis() }
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onToggleFullScreen() }) }
+    ) {
+        val img = frame
+        if (img != null) {
+            Image(bitmap = img, contentDescription = null, modifier = Modifier.fillMaxSize())
+        } else {
+            Column(
+                Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (error == null) CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), strokeWidth = 2.dp)
+                Text(error ?: "Cargando vídeo…", color = if (error == null) Color.Gray else Color(0xFFFF6B7A), fontSize = 14.sp)
+            }
+        }
+
+        if (controlsVisible) {
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                RoundButton(onClick = {
+                    player?.controls()?.setPause(playing)
+                    playing = !playing
+                }) { if (playing) AppIcons.Pause(Color.White, 18.dp) else AppIcons.Play(Color.White, 18.dp) }
+
+                RoundButton(onClick = {
+                    muted = !muted
+                    player?.audio()?.isMute = muted
+                }) { AppIcons.Volume(Color.White, muted || volume == 0f, 18.dp) }
+
+                Slider(
+                    value = if (muted) 0f else volume,
+                    onValueChange = {
+                        volume = it
+                        muted = false
+                        player?.audio()?.isMute = false
+                        player?.audio()?.setVolume(it.toInt())
+                    },
+                    valueRange = 0f..100f,
+                    modifier = Modifier.width(110.dp),
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color.White, activeTrackColor = Color.White,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                    )
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                RoundButton(onClick = onToggleFullScreen) { AppIcons.Fullscreen(Color.White, 18.dp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}

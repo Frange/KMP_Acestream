@@ -82,6 +82,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true // Outpace is executed from nativeLibraryDir
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -110,6 +113,10 @@ composeExtension.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Pkg,
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe
             )
+
+            // VLCj allocates video buffers through sun.misc.Unsafe (module jdk.unsupported),
+            // which jpackage's trimmed runtime omits -> audio but no video.
+            modules("jdk.unsupported")
 
             packageName = "KMP Acestream"
             packageVersion = "1.0.0"
