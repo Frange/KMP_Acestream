@@ -8,6 +8,11 @@ Stores a single JSON file and serves it on the local network.
 
 Uses only the Python standard library. There is no authentication: run it on a trusted home network only.
 
+It can also be started from another Python program without blocking it:
+
+    import acestream_server
+    acestream_server.start(background=True)
+
 Environment variables:
     PORT           listening port (default 8787)
     LIBRARY_FILE   path of the stored file (default: library.json next to this script)
@@ -15,6 +20,7 @@ Environment variables:
 import json
 import os
 import tempfile
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("PORT", "8787"))
@@ -70,6 +76,17 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
 
 
-if __name__ == "__main__":
+def start(background=False):
+    """Start the server. With background=True it runs in a daemon thread and returns immediately,
+    so another program (for example a web server) can host it in the same process."""
+    httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print("Serving %s on port %d" % (FILE, PORT), flush=True)
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    if background:
+        threading.Thread(target=httpd.serve_forever, name="acestream-list", daemon=True).start()
+    else:
+        httpd.serve_forever()
+    return httpd
+
+
+if __name__ == "__main__":
+    start()

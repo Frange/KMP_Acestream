@@ -20,6 +20,19 @@ If the server cannot be reached, the app leaves your list untouched.
 
 You can also create or edit `library.json` by hand. Use the file produced by **Exportar JSON** as the template.
 
+## Run inside another Python program
+
+`library_server.py` can be started in a background thread from an existing program, for example a web server that is already launched at boot:
+
+```python
+import sys
+sys.path.append("/home/pi/acestream")   # folder that contains the file
+import acestream_server                 # the file, copied or renamed to acestream_server.py
+acestream_server.start(background=True)
+```
+
+`start(background=True)` returns immediately, so the host program keeps running as usual.
+
 ## Start at boot (systemd)
 
 Create `/etc/systemd/system/kmp-list.service`:
