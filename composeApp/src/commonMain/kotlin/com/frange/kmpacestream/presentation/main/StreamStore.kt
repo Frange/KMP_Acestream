@@ -25,7 +25,7 @@ object StreamFavoritesManager {
     @Volatile
     var baseDir: File? = null
 
-    private val appDir: File
+    internal val appDir: File
         get() = (baseDir ?: File(System.getProperty("user.home") ?: ".", ".kmpacestream")).apply { mkdirs() }
 
     private val libraryFile get() = File(appDir, "favorites.json")
@@ -52,6 +52,8 @@ object StreamFavoritesManager {
         } catch (_: Exception) {
         }
     }
+
+    fun cacheDir(): File = File(appDir, "logos").apply { mkdirs() }
 
     private val uiFile get() = File(appDir, "ui.json")
 

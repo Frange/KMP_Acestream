@@ -36,8 +36,10 @@ fun AndroidVideoPlayer(
     url: String,
     onToggleFullScreen: () -> Unit,
     onFirstFrame: () -> Unit,
+    onProblem: () -> Unit,
     modifier: Modifier
 ) {
+    val problem by rememberUpdatedState(onProblem)
     val context = LocalContext.current
     val firstFrame by rememberUpdatedState(onFirstFrame)
     var playing by remember { mutableStateOf(true) }
@@ -52,7 +54,14 @@ fun AndroidVideoPlayer(
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() { firstFrame() }
-            override fun onPlayerError(e: PlaybackException) { error = "Error de reproducción: ${e.errorCodeName}" }
+            override fun onPlayerError(e: PlaybackException) {
+                error = "Error de reproducción: ${e.errorCodeName}"
+                problem()
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) problem()
+            }
         }
         exo.addListener(listener)
         exo.setMediaItem(MediaItem.fromUri(url))

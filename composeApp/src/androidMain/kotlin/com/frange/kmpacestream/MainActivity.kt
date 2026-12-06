@@ -1,6 +1,10 @@
 package com.frange.kmpacestream
 
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.os.Build
+import android.util.Rational
+import com.frange.kmpacestream.presentation.main.PlaybackFlags
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +31,8 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 
 class MainActivity : ComponentActivity() {
+
+    private var inPip by mutableStateOf(false)
 
     private val viewModel: MainViewModel by inject()
 
@@ -65,8 +71,24 @@ class MainActivity : ComponentActivity() {
             }
             BackHandler(enabled = fullscreen) { fullscreen = false }
 
-            App(isFullscreen = fullscreen, onToggleFullscreen = { fullscreen = !fullscreen })
+            App(isFullscreen = fullscreen || inPip, onToggleFullscreen = { fullscreen = !fullscreen })
         }
+    }
+
+    /** Pressing Home while a stream is playing keeps the video in a floating window. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (PlaybackFlags.playing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
     }
 
     override fun onNewIntent(intent: Intent) {

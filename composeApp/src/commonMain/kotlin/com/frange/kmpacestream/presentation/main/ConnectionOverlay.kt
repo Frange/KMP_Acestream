@@ -35,6 +35,7 @@ fun ConnectionOverlay(
     resolving: Boolean,
     elapsedSec: Int,
     stats: AceStreamStats,
+    reconnect: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val hasPeers = stats.peersCount > 0
@@ -73,7 +74,7 @@ fun ConnectionOverlay(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
-        Text("Conectando… ${elapsedSec}s", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(if (reconnect > 0) "Reconectando ($reconnect/3)… ${elapsedSec}s" else "Conectando… ${elapsedSec}s", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
 
         Column(
             Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 18.dp, vertical = 12.dp),

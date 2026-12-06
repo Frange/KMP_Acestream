@@ -79,8 +79,8 @@ android {
         applicationId = "com.frange.kmpacestream"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = 10
+        versionName = "0.9.1"
     }
 
     packaging {
@@ -92,9 +92,24 @@ android {
         }
     }
 
+    // Release signing. The key comes from environment variables (CI secrets or a local shell);
+    // without them the release build is left unsigned and the debug build is used instead.
+    val signingKeystore = System.getenv("KMP_KEYSTORE")
+    if (signingKeystore != null && file(signingKeystore).exists()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signingKeystore)
+                storePassword = System.getenv("KMP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KMP_KEY_ALIAS") ?: "kmpacestream"
+                keyPassword = System.getenv("KMP_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 

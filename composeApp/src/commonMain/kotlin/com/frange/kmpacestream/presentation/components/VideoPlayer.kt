@@ -10,5 +10,7 @@ expect fun VideoPlayer(
     onBufferChanged: (Int) -> Unit = {},
     onToggleFullScreen: () -> Unit = {},
     onFirstFrame: () -> Unit = {},
+    /** The stream ended or errored; the caller decides whether to reconnect. */
+    onProblem: () -> Unit = {},
     modifier: Modifier = Modifier
 )

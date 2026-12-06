@@ -52,9 +52,11 @@ fun VlcVideoPlayer(
     networkCachingMs: Int,
     onToggleFullScreen: () -> Unit,
     onFirstFrame: () -> Unit,
+    onProblem: () -> Unit,
     modifier: Modifier
 ) {
     val firstFrameCallback by rememberUpdatedState(onFirstFrame)
+    val problemCallback by rememberUpdatedState(onProblem)
     var firstFrameSent by remember { mutableStateOf(false) }
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -68,6 +70,7 @@ fun VlcVideoPlayer(
     DisposableEffect(url) {
         var factory: MediaPlayerFactory? = null
         var mp: EmbeddedMediaPlayer? = null
+        val disposed = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             factory = MediaPlayerFactory(*vlcArgs.toTypedArray())
             mp = factory.mediaPlayers().newEmbeddedMediaPlayer()
@@ -98,6 +101,15 @@ fun VlcVideoPlayer(
                     SwingUtilities.invokeLater { error = "Error de render: ${e.message}" }
                 }
             }
+            mp.events().addMediaPlayerEventListener(object : uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter() {
+                override fun error(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer?) {
+                    if (!disposed.get()) SwingUtilities.invokeLater { problemCallback() }
+                }
+
+                override fun finished(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer?) {
+                    if (!disposed.get()) SwingUtilities.invokeLater { problemCallback() }
+                }
+            })
             mp.videoSurface().set(CallbackVideoSurface(format, render, true, null))
             mp.media().play(url, ":network-caching=$networkCachingMs")
             player = mp
@@ -105,6 +117,7 @@ fun VlcVideoPlayer(
             error = "No se pudo iniciar VLC: ${e.message}"
         }
         onDispose {
+            disposed.set(true)
             player = null
             try {
                 mp?.controls()?.stop()

@@ -11,6 +11,7 @@ actual fun VideoPlayer(
     onBufferChanged: (Int) -> Unit,
     onToggleFullScreen: () -> Unit,
     onFirstFrame: () -> Unit,
+    onProblem: () -> Unit,
     modifier: Modifier
 ) {
     val args = buildList {
@@ -25,6 +26,7 @@ actual fun VideoPlayer(
         networkCachingMs = initialBufferSeconds.coerceAtLeast(1) * 1000,
         onToggleFullScreen = onToggleFullScreen,
         onFirstFrame = onFirstFrame,
+        onProblem = onProblem,
         modifier = modifier
     )
 }

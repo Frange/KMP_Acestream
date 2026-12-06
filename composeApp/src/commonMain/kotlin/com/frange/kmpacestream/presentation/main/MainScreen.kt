@@ -107,10 +107,24 @@ fun ChannelAvatar(item: StreamItem, size: Int = 40) {
     val color = Color(palette[seed % palette.size])
     val initials = item.name.split(' ', '+').filter { it.isNotBlank() && it.first().isLetterOrDigit() }
         .take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+    val logo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.logo) {
+        value = if (item.logo.isBlank()) null else LogoLoader.load(item.logo)
+    }
     Box(
-        Modifier.size(size.dp).clip(CircleShape).background(color.copy(alpha = 0.22f)),
+        Modifier.size(size.dp).clip(CircleShape).background(if (logo != null) Color.White.copy(alpha = 0.92f) else color.copy(alpha = 0.22f)),
         contentAlignment = Alignment.Center
-    ) { Text(initials, color = color, fontWeight = FontWeight.Bold, fontSize = (size * 0.36f).sp) }
+    ) {
+        val img = logo
+        if (img != null) {
+            androidx.compose.foundation.Image(
+                bitmap = img, contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding((size * 0.14f).dp)
+            )
+        } else {
+            Text(initials, color = color, fontWeight = FontWeight.Bold, fontSize = (size * 0.36f).sp)
+        }
+    }
 }
 
 @Composable
@@ -159,9 +173,12 @@ private fun MainScreenContent(
         var everRendered by remember { mutableStateOf(false) }
         var attempt by remember { mutableIntStateOf(0) }
         var resultsTick by remember { mutableIntStateOf(0) }
+        var reconnects by remember { mutableIntStateOf(0) }
+        var lastReconnectAt by remember { mutableLongStateOf(0L) }
+        var lostMessage by remember { mutableStateOf<String?>(null) }
         var failureCounted by remember { mutableStateOf(false) }
         var clockMs by remember { mutableLongStateOf(0L) }
-        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+        val updateAction = rememberUpdateAction()
         var query by remember { mutableStateOf("") }
         var groupFilter by remember { mutableStateOf<String?>(null) }
         var showImport by remember { mutableStateOf(false) }
@@ -284,6 +301,8 @@ private fun MainScreenContent(
             startedAt = System.currentTimeMillis()
             everRendered = false
             failureCounted = false
+            reconnects = 0
+            lostMessage = null
             attempt++
             viewModel.playContent(clean)
             val known = library.find { it.id == clean } ?: recents.find { it.id == clean }
@@ -376,6 +395,37 @@ private fun MainScreenContent(
             }
         }
 
+        /** The stream dropped: ask the engine for it again, up to 3 times, then give up. */
+        fun reconnect() {
+            if (currentId.isBlank() || uiState !is MainUiState.Playing || !timeshift.isLive) return
+            val now = System.currentTimeMillis()
+            if (now - lastReconnectAt < 3000) return
+            lastReconnectAt = now
+            if (reconnects >= 3) {
+                viewModel.stopPlayback()
+                lostMessage = "Se perdió la conexión con el canal. Vuelve a pulsarlo para intentarlo de nuevo."
+                return
+            }
+            reconnects++
+            startedAt = now
+            everRendered = false
+            viewModel.playContent(currentId)
+        }
+
+        // A source that disappears while watching (no peers and no data) also triggers a reconnect
+        LaunchedEffect(everRendered) {
+            if (!everRendered) return@LaunchedEffect
+            var dead = 0
+            var stable = 0
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                stable++
+                if (stable == 60) reconnects = 0
+                dead = if (stats.peersCount == 0 && stats.downloadSpeedKbps == 0 && timeshift.isLive) dead + 1 else 0
+                if (dead >= 20) { dead = 0; reconnect() }
+            }
+        }
+
         val launchLink by LaunchLinks.pending.collectAsState()
         LaunchedEffect(launchLink) {
             launchLink?.let {
@@ -431,6 +481,7 @@ private fun MainScreenContent(
         }
 
         val playing = uiState is MainUiState.Playing
+        LaunchedEffect(playing) { PlaybackFlags.playing = playing }
         val connecting = uiState is MainUiState.Loading || (playing && !everRendered)
         LaunchedEffect(connecting) {
             while (connecting) {
@@ -447,8 +498,10 @@ private fun MainScreenContent(
                 contentAlignment = Alignment.Center
             ) {
                 when (val state = uiState) {
-                    is MainUiState.Idle -> EmptyPlayer()
-                    is MainUiState.Loading -> ConnectionOverlay(engineUp, true, elapsedSec, stats)
+                    is MainUiState.Idle -> if (lostMessage != null) {
+                        Text(lostMessage!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(24.dp))
+                    } else EmptyPlayer()
+                    is MainUiState.Loading -> ConnectionOverlay(engineUp, true, elapsedSec, stats, reconnects)
                     is MainUiState.Error -> Text(state.error.toUiText(), color = MaterialTheme.colorScheme.error)
                     is MainUiState.Playing -> {
                         key(state.streamUrl) {
@@ -458,11 +511,12 @@ private fun MainScreenContent(
                                 onBufferChanged = {},
                                 onToggleFullScreen = onToggleFullscreen,
                                 onFirstFrame = { everRendered = true; markVerified(currentId) },
+                                onProblem = { reconnect() },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
                         if (!everRendered) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                            ConnectionOverlay(true, false, elapsedSec, stats)
+                            ConnectionOverlay(true, false, elapsedSec, stats, reconnects)
                         }
                     }
                 }
@@ -525,7 +579,7 @@ private fun MainScreenContent(
                 if (!isFullscreen) update?.let { u ->
                     UpdateBanner(
                         info = u,
-                        onDownload = { uriHandler.openUri(u.downloadUrl ?: u.pageUrl) },
+                        onDownload = { updateAction(u) },
                         onDismiss = { ignoredUpdate = u.version; update = null }
                     )
                 }
@@ -562,7 +616,7 @@ private fun MainScreenContent(
                     }
                 },
                 confirmButton = {
-                    Button(onClick = { uriHandler.openUri(u.downloadUrl ?: u.pageUrl); updateDialogOpen = false }) { Text("Descargar") }
+                    Button(onClick = { updateAction(u); updateDialogOpen = false }) { Text("Descargar") }
                 },
                 dismissButton = {
                     Row {

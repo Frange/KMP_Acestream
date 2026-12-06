@@ -10,7 +10,10 @@ Playback is powered by the open-source [Outpace engine](https://github.com/outpa
 - Live timeline with rewind, ±10 s skip and a one-click return to the live edge.
 - Import channel lists from JSON, M3U or plain text with links (paste or clipboard).
 - Channel groups: create, rename, delete, reorder, and assign channels. Favorites and recent channels.
-- Volume up to 150 %, full-screen playback.
+- Volume up to 150 %, full-screen playback, Picture-in-Picture on Android.
+- Automatic reconnection (up to three attempts) when a stream drops, and channel logos when the list provides them.
+- Each link shows a green tick once it has played, or a red cross with its number of failures.
+- Update notice with one-tap download (installed directly on Android).
 - `acestream://` links open the app on Android, macOS and Windows.
 - Export the library as JSON, and optionally share it across devices through a small [list server](server/README.md) on your home network (for example a Raspberry Pi).
 
@@ -25,6 +28,8 @@ Prebuilt packages are published on the [Releases](https://github.com/Frange/KMP_
 | Android | `KMP-Acestream-android.apk` |
 
 The builds are not code-signed. On macOS you may need to run `xattr -cr "KMP Acestream.app"` before the first launch; on Windows, SmartScreen will ask for confirmation.
+
+On Windows the app registers the `acestream://` scheme by itself; [`scripts/windows/register-acestream-protocol.reg`](scripts/windows/register-acestream-protocol.reg) is a manual fallback.
 
 On macOS and Windows, [VLC](https://www.videolan.org/) (64-bit) must be installed, as it is used for video decoding.
 
