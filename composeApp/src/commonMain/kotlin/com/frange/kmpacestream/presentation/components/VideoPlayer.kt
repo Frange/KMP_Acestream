@@ -13,5 +13,8 @@ expect fun VideoPlayer(
     /** The stream ended or errored; the caller decides whether to reconnect. */
     onProblem: () -> Unit = {},
     startMuted: Boolean = false,
+    /** Show the full-screen button in the control bar (only one pane needs it in the split view). */
+    showFullscreen: Boolean = true,
+    onHealth: (PlayerHealth) -> Unit = {},
     modifier: Modifier = Modifier
 )

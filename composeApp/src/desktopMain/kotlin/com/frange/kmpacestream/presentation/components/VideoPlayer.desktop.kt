@@ -13,6 +13,8 @@ actual fun VideoPlayer(
     onFirstFrame: () -> Unit,
     onProblem: () -> Unit,
     startMuted: Boolean,
+    showFullscreen: Boolean,
+    onHealth: (PlayerHealth) -> Unit,
     modifier: Modifier
 ) {
     val args = buildList {
@@ -29,6 +31,8 @@ actual fun VideoPlayer(
         onFirstFrame = onFirstFrame,
         onProblem = onProblem,
         startMuted = startMuted,
+        showFullscreen = showFullscreen,
+        onHealth = onHealth,
         modifier = modifier
     )
 }

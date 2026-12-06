@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.frange.kmpacestream.presentation.components.AppIcons
+import com.frange.kmpacestream.presentation.components.PlayerHealth
 import com.frange.kmpacestream.presentation.components.VideoPlayer
 import com.frange.kmpacestream.shared.domain.core.toUiText
 import com.frange.kmpacestream.shared.domain.model.StreamItem
@@ -172,6 +173,21 @@ private fun MainScreenContent(
         var castEnabled by remember { mutableStateOf(initialUi.castEnabled) }
         var appliedCast by remember { mutableStateOf(initialUi.castEnabled) }
         var language by remember { mutableStateOf(initialUi.language) }
+        var bufferSeconds by remember { mutableIntStateOf(initialUi.bufferSeconds.coerceIn(1, 60)) }
+        var autoBuffer by remember { mutableStateOf(initialUi.autoBuffer) }
+        var health by remember { mutableStateOf(PlayerHealth()) }
+        val stallTimes = remember { mutableListOf<Long>() }
+        LaunchedEffect(health.stalls) {
+            // Auto mode: three stalls within 90 s means the buffer is too small, so step it up
+            if (health.stalls == 0) { stallTimes.clear(); return@LaunchedEffect }
+            val now = System.currentTimeMillis()
+            stallTimes.add(now)
+            stallTimes.removeAll { now - it > 90_000 }
+            if (autoBuffer && stallTimes.size >= 3 && bufferSeconds < 30) {
+                bufferSeconds = listOf(3, 6, 10, 15, 20, 30).firstOrNull { it > bufferSeconds } ?: 30
+                stallTimes.clear()
+            }
+        }
         var showCast by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         var update by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -201,9 +217,9 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language) {
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer) {
             StreamFavoritesManager.saveUi(
-                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language)
+                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer)
             )
         }
         LaunchedEffect(language) { I18n.lang = language }
@@ -459,6 +475,8 @@ private fun MainScreenContent(
                 autoSync = autoSync, onAutoSync = { autoSync = it },
                 status = syncStatus, busy = syncBusy,
                 castEnabled = castEnabled, onCastEnabled = { castEnabled = it },
+                bufferSeconds = bufferSeconds, autoBuffer = autoBuffer,
+                onBuffer = { secs, auto -> autoBuffer = auto; if (secs != null) bufferSeconds = secs },
                 language = language, onLanguage = { language = it },
                 onDownload = { syncDown(manual = true) },
                 onUpload = { syncUp() },
@@ -524,10 +542,12 @@ private fun MainScreenContent(
                     is MainUiState.Loading -> ConnectionOverlay(engineUp, true, elapsedSec, stats, reconnects)
                     is MainUiState.Error -> Text(state.error.toUiText(), color = MaterialTheme.colorScheme.error)
                     is MainUiState.Playing -> {
-                        key(state.streamUrl) {
+                        key(state.streamUrl, bufferSeconds) {
+                            LaunchedEffect(Unit) { health = PlayerHealth() }
                             VideoPlayer(
                                 url = state.streamUrl,
-                                initialBufferSeconds = 3,
+                                initialBufferSeconds = bufferSeconds,
+                                onHealth = { health = it },
                                 onBufferChanged = {},
                                 onToggleFullScreen = onToggleFullscreen,
                                 onFirstFrame = { everRendered = true; markVerified(currentId) },
@@ -575,8 +595,10 @@ private fun MainScreenContent(
                         if (url != null) key(url) {
                             VideoPlayer(
                                 url = url,
+                                initialBufferSeconds = bufferSeconds,
                                 onFirstFrame = { secondaryRendered = true; markVerified(sec.id) },
                                 startMuted = true,
+                                showFullscreen = false,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -608,7 +630,9 @@ private fun MainScreenContent(
                     onSeek = viewModel::seekTo,
                     onSkip = viewModel::skipBy,
                     onGoLive = viewModel::goLive,
-                    onCast = { showCast = true }
+                    onCast = { showCast = true },
+                    health = health,
+                    bufferSeconds = bufferSeconds
                 )
             }
         }
@@ -705,8 +729,10 @@ private fun MainScreenContent(
 
         if (showCast) {
             CastDialog(
-                contentId = currentId,
-                channelName = (library.find { it.id == currentId } ?: recents.find { it.id == currentId })?.name ?: currentId,
+                sources = buildList {
+                    add(currentId to ((library.find { it.id == currentId } ?: recents.find { it.id == currentId })?.name ?: currentId))
+                    secondary?.let { sc -> add(sc.id to ((library.find { it.id == sc.id } ?: recents.find { it.id == sc.id })?.name ?: sc.id)) }
+                },
                 castEnabled = castEnabled,
                 onEnable = { castEnabled = true },
                 onDismiss = { showCast = false }

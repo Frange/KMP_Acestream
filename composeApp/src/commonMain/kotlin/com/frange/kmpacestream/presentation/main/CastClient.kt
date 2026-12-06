@@ -18,6 +18,9 @@ import java.net.URL
 object CastClient {
     data class Target(val id: String, val name: String)
 
+    /** Targets currently receiving a stream (id -> channel name), kept while the app runs. */
+    val active = androidx.compose.runtime.mutableStateMapOf<String, String>()
+
     private const val BASE = "http://127.0.0.1:6878/cast/targets"
 
     private fun errorText(code: Int, body: String): String {

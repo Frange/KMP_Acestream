@@ -28,6 +28,9 @@ fun SettingsScreen(
     castEnabled: Boolean,
     onCastEnabled: (Boolean) -> Unit,
     language: String,
+    bufferSeconds: Int,
+    autoBuffer: Boolean,
+    onBuffer: (Int?, Boolean) -> Unit,
     onLanguage: (String) -> Unit,
     onDownload: () -> Unit,
     onUpload: () -> Unit,
@@ -54,6 +57,16 @@ fun SettingsScreen(
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 I18n.languages.forEach { (code, label) ->
                     FilterChip(selected = language == code, onClick = { onLanguage(code) }, label = { Text(label) })
+                }
+            }
+
+            HorizontalDivider()
+            Text(t("settings_buffer"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("settings_buffer_help"), fontSize = 11.sp, color = muted)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = autoBuffer, onClick = { onBuffer(null, true) }, label = { Text(t("buffer_auto", bufferSeconds)) })
+                listOf(3, 6, 10, 15, 20, 30).forEach { s ->
+                    FilterChip(selected = !autoBuffer && bufferSeconds == s, onClick = { onBuffer(s, false) }, label = { Text("$s s") })
                 }
             }
 

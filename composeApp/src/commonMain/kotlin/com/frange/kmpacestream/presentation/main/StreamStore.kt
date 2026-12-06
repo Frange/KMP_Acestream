@@ -17,7 +17,10 @@ data class UiPrefs(
     val lastRemoteHash: String = "",
     /** Lets the engine accept connections from the home network so a TV can fetch the stream. */
     val castEnabled: Boolean = false,
-    val language: String = "es"
+    val language: String = "es",
+    /** Seconds of video the player keeps in hand; "auto" raises it when playback keeps stalling. */
+    val bufferSeconds: Int = 3,
+    val autoBuffer: Boolean = true
 )
 
 /** Local persistence for the channel library (favorites.json) and recents (recents.json). */

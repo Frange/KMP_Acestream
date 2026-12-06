@@ -40,6 +40,9 @@ fun AndroidVideoPlayer(
     onFirstFrame: () -> Unit,
     onProblem: () -> Unit,
     startMuted: Boolean,
+    showFullscreen: Boolean = true,
+    onHealth: (PlayerHealth) -> Unit = {},
+    bufferSeconds: Int = 3,
     modifier: Modifier
 ) {
     val problem by rememberUpdatedState(onProblem)
@@ -52,11 +55,23 @@ fun AndroidVideoPlayer(
     var controlsUntil by remember { mutableLongStateOf(System.currentTimeMillis() + 3000) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    val exo = remember(url) { ExoPlayer.Builder(context).build() }
+    val healthCallback by rememberUpdatedState(onHealth)
+    var stalls by remember(url) { mutableIntStateOf(0) }
+    var stalled by remember(url) { mutableStateOf(false) }
+    var rendered by remember(url) { mutableStateOf(false) }
+
+    val exo = remember(url) {
+        val target = bufferSeconds.coerceIn(1, 60) * 1000
+        // A bigger buffer means: wait for more data before (re)starting, and hold more data ahead
+        val load = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs((target * 2).coerceAtLeast(15_000), (target * 4).coerceAtLeast(30_000), (target / 2).coerceAtLeast(1_500), target.coerceAtLeast(3_000))
+            .build()
+        ExoPlayer.Builder(context).setLoadControl(load).build()
+    }
 
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() { firstFrame() }
+            override fun onRenderedFirstFrame() { rendered = true; firstFrame() }
             override fun onPlayerError(e: PlaybackException) {
                 error = t("player_error", e.errorCodeName)
                 problem()
@@ -64,10 +79,18 @@ fun AndroidVideoPlayer(
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) problem()
+                if (rendered && exo.playWhenReady) {
+                    if (state == Player.STATE_BUFFERING && !stalled) { stalled = true; stalls++ }
+                    else if (state == Player.STATE_READY && stalled) stalled = false
+                }
             }
         }
         exo.addListener(listener)
-        exo.setMediaItem(MediaItem.fromUri(url))
+        val item = MediaItem.Builder().setUri(url).apply {
+            // Play a little behind the live edge so there is always data in front of the playhead
+            if (bufferSeconds > 3) setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(bufferSeconds * 1000L).build())
+        }.build()
+        exo.setMediaItem(item)
         exo.volume = if (startMuted) 0f else 1f
         exo.playWhenReady = true
         exo.prepare()
@@ -78,7 +101,12 @@ fun AndroidVideoPlayer(
     }
 
     LaunchedEffect(Unit) {
-        while (true) { now = System.currentTimeMillis(); delay(500) }
+        while (true) {
+            now = System.currentTimeMillis()
+            val ahead = if (rendered) (exo.bufferedPosition - exo.currentPosition).coerceAtLeast(0) else -1L
+            healthCallback(PlayerHealth(ahead, stalls, stalled))
+            delay(500)
+        }
     }
     val controlsVisible = !playing || now < controlsUntil
 
@@ -140,7 +168,7 @@ fun AndroidVideoPlayer(
                     )
                 )
                 Spacer(Modifier.weight(0.001f))
-                Round(onToggleFullScreen) { AppIcons.Fullscreen(Color.White, 18.dp) }
+                if (showFullscreen) Round(onToggleFullScreen) { AppIcons.Fullscreen(Color.White, 18.dp) }
             }
         }
     }

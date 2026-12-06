@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import com.frange.kmpacestream.presentation.components.AppIcons
+import com.frange.kmpacestream.presentation.components.PlayerHealth
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,8 @@ fun LiveBar(
     onSkip: (Long) -> Unit,
     onGoLive: () -> Unit,
     onCast: () -> Unit,
+    health: PlayerHealth = PlayerHealth(),
+    bufferSeconds: Int = 3,
     modifier: Modifier = Modifier
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -71,6 +74,24 @@ fun LiveBar(
             else -> t("history", formatClock(timeshift.endMs - timeshift.startMs))
         }
         val subColor = if (timeshift.message != null) ReplayAmber else muted
+        // Network margin: how many times faster than the stream's own bitrate the data arrives (below 1 it must stall)
+        val margin = if (stats.bitrateBps > 0) stats.downloadSpeedKbps * 8000.0 / stats.bitrateBps else -1.0
+        val green = Color(0xFF3DDC84)
+        val health3 = when {
+            health.stalledNow -> LiveRed
+            health.aheadMs in 0..1999 -> ReplayAmber
+            health.aheadMs >= 2000 -> green
+            margin in 0.0..1.0 -> LiveRed
+            margin in 1.0..1.3 -> ReplayAmber
+            margin > 1.3 -> green
+            else -> muted
+        }
+        val bufferText = buildString {
+            if (health.aheadMs >= 0) append(t("buffer_ahead", "%.1f".format(health.aheadMs / 1000.0), bufferSeconds))
+            else append(t("buffer_target", bufferSeconds))
+            if (margin >= 0) append("  ×%.1f".format(margin))
+            if (health.stalls > 0) append("  ⏸ ${health.stalls}")
+        }
         val statsText = "↓ ${stats.downloadSpeedKbps} KB/s  ↑ ${stats.uploadSpeedKbps}  ● ${stats.peersCount}"
         val seek: @Composable (Modifier) -> Unit = { m ->
             SeekTrack(
@@ -109,6 +130,7 @@ fun LiveBar(
                 ) { AppIcons.Cast(muted, 16.dp) }
                 Spacer(Modifier.weight(1f))
                 Text(sub ?: "", color = subColor, fontSize = 11.sp, maxLines = 1)
+                Text("● $bufferText", color = health3, fontSize = 11.sp, maxLines = 1)
                 if (!compact) Text(statsText, color = muted, fontSize = 11.sp, maxLines = 1)
             }
 

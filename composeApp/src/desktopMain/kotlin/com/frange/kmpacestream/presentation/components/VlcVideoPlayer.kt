@@ -56,8 +56,11 @@ fun VlcVideoPlayer(
     onFirstFrame: () -> Unit,
     onProblem: () -> Unit,
     startMuted: Boolean,
+    showFullscreen: Boolean = true,
+    onHealth: (PlayerHealth) -> Unit = {},
     modifier: Modifier
 ) {
+    val healthCallback by rememberUpdatedState(onHealth)
     val firstFrameCallback by rememberUpdatedState(onFirstFrame)
     val problemCallback by rememberUpdatedState(onProblem)
     var firstFrameSent by remember { mutableStateOf(false) }
@@ -109,6 +112,21 @@ fun VlcVideoPlayer(
                     if (!disposed.get()) SwingUtilities.invokeLater { problemCallback() }
                 }
 
+                private var stalls = 0
+                private var stalled = false
+
+                // VLC only reports the cache fill while it is buffering: below 100 % after the first frame is a stall
+                override fun buffering(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer?, newCache: Float) {
+                    if (disposed.get() || !firstFrameSent) return
+                    val low = newCache < 100f
+                    if (low && !stalled) stalls++
+                    if (low != stalled) {
+                        stalled = low
+                        val h = PlayerHealth(-1, stalls, stalled)
+                        SwingUtilities.invokeLater { healthCallback(h) }
+                    }
+                }
+
                 override fun playing(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer?) {
                     if (startMuted) mediaPlayer?.audio()?.isMute = true
                 }
@@ -118,7 +136,7 @@ fun VlcVideoPlayer(
                 }
             })
             mp.videoSurface().set(CallbackVideoSurface(format, render, true, null))
-            mp.media().play(url, ":network-caching=$networkCachingMs")
+            mp.media().play(url, ":network-caching=$networkCachingMs", ":live-caching=$networkCachingMs")
             if (startMuted) mp.audio().isMute = true
             player = mp
         } catch (e: Throwable) {
@@ -199,7 +217,7 @@ fun VlcVideoPlayer(
 
                 Spacer(Modifier.weight(1f))
 
-                RoundButton(onClick = onToggleFullScreen) { AppIcons.Fullscreen(Color.White, 18.dp) }
+                if (showFullscreen) RoundButton(onClick = onToggleFullScreen) { AppIcons.Fullscreen(Color.White, 18.dp) }
             }
         }
     }

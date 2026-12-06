@@ -245,8 +245,21 @@ fun main(args: Array<String>) {
         var playerFullscreen by remember { mutableStateOf(false) }
         var placementBeforeFullscreen by remember { mutableStateOf(WindowPlacement.Floating) }
 
+        // Set once the window is available: on Windows full screen is done natively (see WindowsFullscreen)
+        var awtWindow by remember { mutableStateOf<java.awt.Window?>(null) }
+        val isWindows = remember { System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true) }
+        var nativeFullscreen by remember { mutableStateOf(false) }
+
         fun setPlayerFullscreen(on: Boolean) {
             if (on == playerFullscreen) return
+            if (isWindows) {
+                val w = awtWindow
+                if (w != null && WindowsFullscreen.set(w, on)) {
+                    nativeFullscreen = on
+                    playerFullscreen = on
+                    return
+                }
+            }
             if (on) {
                 placementBeforeFullscreen = windowState.placement
                 windowState.placement = WindowPlacement.Fullscreen
@@ -261,7 +274,7 @@ fun main(args: Array<String>) {
             snapshotFlow { Triple(windowState.size, windowState.position, windowState.placement) }
                 .debounce(600)
                 .collect { (size, pos, placement) ->
-                    if (placement == WindowPlacement.Fullscreen) return@collect
+                    if (placement == WindowPlacement.Fullscreen || nativeFullscreen) return@collect
                     val old = WindowStore.load()
                     if (placement == WindowPlacement.Maximized) {
                         WindowStore.save((old ?: WindowPrefs()).copy(maximized = true))
@@ -288,6 +301,7 @@ fun main(args: Array<String>) {
                 } else false
             }
         ) {
+            androidx.compose.runtime.SideEffect { awtWindow = window }
             val focusTick by SingleInstance.focusRequests.collectAsState()
             LaunchedEffect(focusTick) {
                 if (focusTick > 0) {
@@ -299,7 +313,7 @@ fun main(args: Array<String>) {
 
             // Windows: if true fullscreen was not granted, fall back to a maximized window so the player still fills it
             LaunchedEffect(playerFullscreen) {
-                if (playerFullscreen) {
+                if (playerFullscreen && !nativeFullscreen) {
                     delay(700)
                     if (playerFullscreen && windowState.placement != WindowPlacement.Fullscreen) {
                         windowState.placement = WindowPlacement.Maximized
