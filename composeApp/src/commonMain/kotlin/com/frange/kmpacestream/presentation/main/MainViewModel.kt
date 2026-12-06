@@ -39,6 +39,38 @@ class MainViewModel(
     /** Whether the local engine answered its health check when the current stream was requested. */
     val engineUp: StateFlow<Boolean> = _engineUp.asStateFlow()
 
+    /** The second channel shown next to the main one (no rewind or stats, just video). */
+    data class SecondaryState(val id: String, val url: String? = null, val loading: Boolean = true, val error: Boolean = false)
+
+    private val _secondary = MutableStateFlow<SecondaryState?>(null)
+    val secondary: StateFlow<SecondaryState?> = _secondary.asStateFlow()
+    private var secondaryClient: TimeshiftClient? = null
+
+    fun playSecondary(contentId: String) {
+        if (contentId.isBlank()) return
+        stopSecondary()
+        _secondary.value = SecondaryState(contentId)
+        viewModelScope.launch {
+            val result = aceStreamRepository.getStreamUrl(contentId.trim())
+            // Ignore the answer if the user closed or replaced the second channel meanwhile
+            if (_secondary.value?.id != contentId || _secondary.value?.loading != true) return@launch
+            when (result) {
+                is Result.Success -> {
+                    secondaryClient = result.data.commandUrl?.let { TimeshiftClient(it) }
+                    _secondary.value = SecondaryState(contentId, result.data.playbackUrl, loading = false)
+                }
+                is Result.Error -> _secondary.value = SecondaryState(contentId, null, loading = false, error = true)
+            }
+        }
+    }
+
+    fun stopSecondary() {
+        val old = secondaryClient
+        secondaryClient = null
+        if (old != null) viewModelScope.launch(Dispatchers.IO) { old.stop() }
+        _secondary.value = null
+    }
+
     private var client: TimeshiftClient? = null
     private var pollJob: Job? = null
     private var generation = 0L
@@ -118,7 +150,7 @@ class MainViewModel(
             _timeshift.value = _timeshift.value.copy(busy = true, message = null)
             val v = withContext(Dispatchers.IO) { c.seek(target, generation) }
             if (v == null) {
-                _timeshift.value = _timeshift.value.copy(busy = false, message = "No se pudo retroceder a ese punto")
+                _timeshift.value = _timeshift.value.copy(busy = false, message = t("seek_fail"))
                 return@launch
             }
             generation = v.generation
@@ -144,7 +176,7 @@ class MainViewModel(
             _timeshift.value = _timeshift.value.copy(busy = true, message = null)
             val v = withContext(Dispatchers.IO) { c.live(generation) }
             if (v == null) {
-                _timeshift.value = _timeshift.value.copy(busy = false, message = "No se pudo volver al directo")
+                _timeshift.value = _timeshift.value.copy(busy = false, message = t("live_fail"))
                 return@launch
             }
             generation = v.generation
@@ -208,6 +240,7 @@ class MainViewModel(
 
     override fun onCleared() {
         client?.let { c -> Thread { c.stop() }.start() }
+        secondaryClient?.let { c -> Thread { c.stop() }.start() }
         super.onCleared()
     }
 }

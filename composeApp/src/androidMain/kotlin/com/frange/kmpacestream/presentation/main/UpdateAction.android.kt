@@ -34,14 +34,14 @@ private fun startUpdate(context: Context, info: UpdateInfo) {
     }
     // Android asks for a one-time permission to install apps from this one
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-        toast(context, "Permite instalar apps desde KMP Acestream y vuelve a pulsar Descargar")
+        toast(context, t("toast_allow_install"))
         context.startActivity(
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         return
     }
-    toast(context, "Descargando la actualización…")
+    toast(context, t("toast_downloading"))
     Thread({
         try {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -60,7 +60,7 @@ private fun startUpdate(context: Context, info: UpdateInfo) {
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         } catch (e: Exception) {
-            toast(context, "No se pudo descargar la actualización: ${e.message}")
+            toast(context, t("toast_download_fail", e.message ?: ""))
         }
     }, "update-download").start()
 }

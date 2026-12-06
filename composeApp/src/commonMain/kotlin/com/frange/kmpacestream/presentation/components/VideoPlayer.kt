@@ -12,5 +12,6 @@ expect fun VideoPlayer(
     onFirstFrame: () -> Unit = {},
     /** The stream ended or errored; the caller decides whether to reconnect. */
     onProblem: () -> Unit = {},
+    startMuted: Boolean = false,
     modifier: Modifier = Modifier
 )

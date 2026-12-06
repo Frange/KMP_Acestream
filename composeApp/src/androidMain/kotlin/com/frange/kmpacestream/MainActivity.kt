@@ -4,6 +4,7 @@ import android.app.PictureInPictureParams
 import android.content.Intent
 import android.os.Build
 import android.util.Rational
+import com.frange.kmpacestream.presentation.main.EngineControl
 import com.frange.kmpacestream.presentation.main.PlaybackFlags
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
@@ -47,6 +48,12 @@ class MainActivity : ComponentActivity() {
                 androidContext(this@MainActivity)
                 modules(sharedModule, appModule, androidModule)
             }
+        }
+
+        // Used by the settings screen to apply the Cast option
+        EngineControl.restart = {
+            stopService(Intent(this, com.frange.kmpacestream.platform.OutpaceEngineService::class.java))
+            android.os.Handler(mainLooper).postDelayed({ com.frange.kmpacestream.platform.OutpaceEngineService.start(this) }, 900)
         }
 
         // Start the engine with the app so it is already running when the first link is opened

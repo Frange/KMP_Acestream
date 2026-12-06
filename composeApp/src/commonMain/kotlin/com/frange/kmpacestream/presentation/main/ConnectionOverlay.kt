@@ -44,27 +44,27 @@ fun ConnectionOverlay(
     data class Step(val label: String, val done: Boolean, val detail: String = "")
     val engineReady = engineUp && !resolving
     val steps = listOf(
-        Step("Motor", engineUp, if (engineUp) "activo" else "no responde, reiniciando…"),
-        Step("Canal", engineUp && !resolving, if (!engineUp) "" else if (resolving) "localizando en la red…" else "encontrado"),
-        Step("Fuentes", hasPeers, if (hasPeers) "${stats.peersCount} peers" else if (engineReady) "buscando…" else ""),
+        Step(t("step_engine"), engineUp, if (engineUp) t("step_active") else t("step_restarting")),
+        Step(t("step_channel"), engineUp && !resolving, if (!engineUp) "" else if (resolving) t("step_locating") else t("step_found")),
+        Step(t("step_sources"), hasPeers, if (hasPeers) "${stats.peersCount} peers" else if (engineReady) t("step_searching") else ""),
         Step(
-            "Datos", hasData,
+            t("step_data"), hasData,
             if (hasData) "${stats.downloadSpeedKbps} KB/s · ${mb(stats.downloadedBytes)}" else if (hasPeers) "esperando…" else ""
         ),
-        Step("Vídeo", false, if (hasData) "llenando buffer…" else "")
+        Step(t("step_video"), false, if (hasData) t("step_filling") else "")
     )
     val current = steps.indexOfFirst { !it.done }
 
     val warning = when {
-        !engineUp && elapsedSec >= 8 -> "El motor no responde. Se está intentando reiniciar."
-        resolving && engineUp && elapsedSec >= 20 -> "El motor tarda más de lo normal en localizar el canal."
+        !engineUp && elapsedSec >= 8 -> t("conn_engine_down")
+        resolving && engineUp && elapsedSec >= 20 -> t("conn_slow")
         engineReady && !hasPeers && elapsedSec >= 45 ->
-            "Sin peers tras ${elapsedSec}s. Es probable que el canal esté caído o no tenga emisores."
+            t("conn_nopeers", elapsedSec)
         engineReady && !hasPeers && elapsedSec >= 20 ->
-            "Aún sin peers (${elapsedSec}s). Puede que el canal esté inactivo."
+            t("conn_nopeers_soft", elapsedSec)
         hasPeers && !hasData && elapsedSec >= 25 ->
-            "Hay peers pero no llegan datos. Puede que el canal esté caído."
-        hasData && elapsedSec >= 40 -> "Recibiendo datos, pero el vídeo aún no arranca."
+            t("conn_nodata")
+        hasData && elapsedSec >= 40 -> t("conn_nostart")
         else -> null
     }
 
@@ -74,7 +74,7 @@ fun ConnectionOverlay(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
-        Text(if (reconnect > 0) "Reconectando ($reconnect/3)… ${elapsedSec}s" else "Conectando… ${elapsedSec}s", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(if (reconnect > 0) t("reconnecting", reconnect, elapsedSec) else t("connecting", elapsedSec), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
 
         Column(
             Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 18.dp, vertical = 12.dp),

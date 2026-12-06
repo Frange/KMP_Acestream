@@ -3,6 +3,7 @@ package com.frange.kmpacestream.presentation.main
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +25,10 @@ fun SettingsScreen(
     onAutoSync: (Boolean) -> Unit,
     status: String,
     busy: Boolean,
+    castEnabled: Boolean,
+    onCastEnabled: (Boolean) -> Unit,
+    language: String,
+    onLanguage: (String) -> Unit,
     onDownload: () -> Unit,
     onUpload: () -> Unit,
     onBack: () -> Unit
@@ -38,25 +43,42 @@ fun SettingsScreen(
             Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(8.dp)) {
                 AppIcons.Back(MaterialTheme.colorScheme.onSurface)
             }
-            Text("Ajustes", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(t("settings"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
 
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 640.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Lista compartida en casa", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("settings_language"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                I18n.languages.forEach { (code, label) ->
+                    FilterChip(selected = language == code, onClick = { onLanguage(code) }, label = { Text(label) })
+                }
+            }
+
+            HorizontalDivider()
+            Text(t("settings_cast"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Switch(checked = castEnabled, onCheckedChange = onCastEnabled)
+                Column {
+                    Text(t("settings_cast_toggle"), fontSize = 13.sp)
+                    Text(t("settings_cast_help"), fontSize = 11.sp, color = muted)
+                }
+            }
+
+            HorizontalDivider()
+            Text(t("settings_shared"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Guarda tu lista en un servidor de tu red (por ejemplo una Raspberry) y todos tus dispositivos la usarán. " +
-                    "Si el servidor no responde, la lista no se actualiza.",
+                t("settings_shared_help"),
                 fontSize = 12.sp, color = muted
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Dirección del servidor", fontSize = 12.sp, color = muted)
+                Text(t("settings_server"), fontSize = 12.sp, color = muted)
                 CompactField(host, onHost, "192.168.1.7", Modifier.fillMaxWidth())
                 Text(
-                    LibrarySync.urlFor(host) ?: "Sin dirección: la sincronización está desactivada",
+                    LibrarySync.urlFor(host) ?: t("settings_no_address"),
                     fontSize = 11.sp, color = muted
                 )
             }
@@ -64,21 +86,21 @@ fun SettingsScreen(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Switch(checked = autoSync, onCheckedChange = onAutoSync)
                 Column {
-                    Text("Actualizar al abrir la app", fontSize = 13.sp)
-                    Text("Solo cambia tu lista si el servidor tiene una versión distinta a la última recibida.", fontSize = 11.sp, color = muted)
+                    Text(t("settings_autosync"), fontSize = 13.sp)
+                    Text(t("settings_autosync_help"), fontSize = 11.sp, color = muted)
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onDownload, enabled = !busy && LibrarySync.urlFor(host) != null) { Text("Descargar ahora") }
                 OutlinedButton(onClick = onUpload, enabled = !busy && LibrarySync.urlFor(host) != null) {
-                    Text("Subir mi lista al servidor")
+                    Text(t("settings_upload"))
                 }
             }
             if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = if (status.startsWith("✕")) MaterialTheme.colorScheme.error else muted)
 
             HorizontalDivider()
-            Text("Acerca de", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("settings_about"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("KMP Acestream ${AppInfo.VERSION}", fontSize = 12.sp, color = muted)
         }
     }

@@ -57,10 +57,10 @@ fun GroupsDialog(
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Grupos", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Organiza tus canales. Al borrar un grupo, sus canales se conservan sin grupo.", fontSize = 12.sp, color = muted)
+                        Text(t("groups"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(t("groups_help"), fontSize = 12.sp, color = muted)
                     }
-                    TextButton(onClick = onDismiss) { Text("Cerrar") }
+                    TextButton(onClick = onDismiss) { Text(t("close")) }
                 }
 
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -69,7 +69,7 @@ fun GroupsDialog(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val canCreate = newName.isNotBlank() && groups.none { it.equals(newName.trim(), true) }
                             val create = { if (canCreate) { onCreate(newName.trim()); selected = newName.trim(); newName = "" } }
-                            CompactField(newName, { newName = it }, "Nuevo grupo…", Modifier.weight(1f), onSubmit = create)
+                            CompactField(newName, { newName = it }, t("groups_new"), Modifier.weight(1f), onSubmit = create)
                             Box(
                                 Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
                                     .background(if (canCreate) Color(0xFF4C8DFF) else Color.White.copy(alpha = 0.08f))
@@ -82,13 +82,13 @@ fun GroupsDialog(
                                 val count = library.count { it.group == g }
                                 if (renaming == g) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        CompactField(renameText, { renameText = it }, "Nombre", Modifier.weight(1f))
+                                        CompactField(renameText, { renameText = it }, t("name"), Modifier.weight(1f))
                                         TextButton(enabled = renameText.isNotBlank(), onClick = {
                                             val n = renameText.trim()
                                             onRename(g, n)
                                             if (selected == g) selected = n
                                             renaming = null
-                                        }) { Text("Guardar") }
+                                        }) { Text(t("save")) }
                                     }
                                 } else {
                                     Row(
@@ -99,7 +99,7 @@ fun GroupsDialog(
                                     ) {
                                         Column(Modifier.weight(1f)) {
                                             Text(g, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                                            Text("$count canales", fontSize = 11.sp, color = muted)
+                                            Text(t("channels_n", count), fontSize = 11.sp, color = muted)
                                         }
                                         val idx = groups.indexOf(g)
                                         if (idx > 0) SmallIconButton({ onMove(g, -1) }) { AppIcons.ChevronUp(muted, 14.dp) }
@@ -112,7 +112,7 @@ fun GroupsDialog(
                                 }
                             }
                             if (groups.isEmpty()) item {
-                                Text("Aún no hay grupos. Crea el primero arriba.", fontSize = 12.sp, color = muted, modifier = Modifier.padding(8.dp))
+                                Text(t("groups_empty"), fontSize = 12.sp, color = muted, modifier = Modifier.padding(8.dp))
                             }
                         }
                     }
@@ -126,31 +126,31 @@ fun GroupsDialog(
                         val g = selected
                         if (g == null) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Selecciona un grupo para gestionar sus canales", fontSize = 13.sp, color = muted)
+                                Text(t("groups_select"), fontSize = 13.sp, color = muted)
                             }
                         } else {
                             val members = library.filter { it.group == g }
                             val candidates = library.filter { it.group != g }.filter {
                                 addQuery.isBlank() || it.name.contains(addQuery, true) || it.id.contains(addQuery, true)
                             }
-                            Text("En «$g» (${members.size})", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(t("groups_in", g, members.size), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             LazyColumn(Modifier.weight(1f)) {
                                 items(members, key = { "m" + it.id }) { m ->
-                                    MemberRow(m, subtitle = m.id, actionLabel = "Quitar", onAction = { onAssign(m.id, "") })
+                                    MemberRow(m, subtitle = m.id, actionLabel = t("groups_remove"), onAction = { onAssign(m.id, "") })
                                 }
-                                if (members.isEmpty()) item { Text("Vacío. Añade canales abajo.", fontSize = 12.sp, color = muted, modifier = Modifier.padding(6.dp)) }
+                                if (members.isEmpty()) item { Text(t("groups_vacant"), fontSize = 12.sp, color = muted, modifier = Modifier.padding(6.dp)) }
                             }
                             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                            Text("Añadir canales", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            CompactField(addQuery, { addQuery = it }, "Buscar para añadir…", Modifier.fillMaxWidth())
+                            Text(t("groups_add_channels"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            CompactField(addQuery, { addQuery = it }, t("groups_search_add"), Modifier.fillMaxWidth())
                             LazyColumn(Modifier.weight(1f)) {
                                 items(candidates, key = { "c" + it.id }) { c ->
                                     MemberRow(
-                                        c, subtitle = if (c.group.isBlank()) c.id else "Ahora en «${c.group}»",
-                                        actionLabel = "Añadir", onAction = { onAssign(c.id, g) }
+                                        c, subtitle = if (c.group.isBlank()) c.id else t("groups_now_in", c.group),
+                                        actionLabel = t("groups_add"), onAction = { onAssign(c.id, g) }
                                     )
                                 }
-                                if (candidates.isEmpty()) item { Text("No hay más canales.", fontSize = 12.sp, color = muted, modifier = Modifier.padding(6.dp)) }
+                                if (candidates.isEmpty()) item { Text(t("groups_no_more"), fontSize = 12.sp, color = muted, modifier = Modifier.padding(6.dp)) }
                             }
                         }
                     }

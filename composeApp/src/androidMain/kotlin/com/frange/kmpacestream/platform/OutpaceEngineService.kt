@@ -49,6 +49,11 @@ class OutpaceEngineService : Service() {
                 put("OUTPACE_HISTORY_SECONDS", "600")
                 put("OUTPACE_HISTORY_BYTES", "134217728")
                 put("OUTPACE_HISTORY_TOTAL_BYTES", "134217728")
+                // Casting to a TV: the engine must accept connections from the home network
+                if (com.frange.kmpacestream.presentation.main.StreamFavoritesManager.loadUi().castEnabled) {
+                    put("OUTPACE_ENABLE_CAST", "1")
+                    put("OUTPACE_BIND", "0.0.0.0:6878")
+                }
             }
             process = pb.start().also { p ->
                 Thread({

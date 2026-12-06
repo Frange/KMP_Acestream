@@ -1,5 +1,7 @@
 package com.frange.kmpacestream.presentation.components
 
+import com.frange.kmpacestream.presentation.main.t
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import java.awt.FileDialog
@@ -11,7 +13,7 @@ import javax.swing.SwingUtilities
 actual fun rememberFileSaver(): (suggestedName: String, content: String) -> Unit = remember {
     { name, content ->
         SwingUtilities.invokeLater {
-            val dialog = FileDialog(null as Frame?, "Guardar", FileDialog.SAVE)
+            val dialog = FileDialog(null as Frame?, t("save_dialog"), FileDialog.SAVE)
             dialog.file = name
             dialog.isVisible = true
             val file = dialog.file

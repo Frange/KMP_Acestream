@@ -27,7 +27,16 @@ object StreamImporter {
         if (input.isEmpty()) return emptyList()
         val fromJson = runCatching { walk(Json.parseToJsonElement(input)) }.getOrDefault(emptyList())
         val items = fromJson.ifEmpty { parseLoose(input) }
-        return items.distinctBy { it.id }
+        return StreamFavoritesManager.mergeDuplicates(items)
+    }
+
+    /** How many entries of [text] repeat a content id already present earlier in it. */
+    fun countDuplicates(text: String): Int {
+        val input = text.trim()
+        if (input.isEmpty()) return 0
+        val fromJson = runCatching { walk(Json.parseToJsonElement(input)) }.getOrDefault(emptyList())
+        val all = fromJson.ifEmpty { parseLoose(input) }
+        return all.size - all.map { it.id }.distinct().size
     }
 
     private fun walk(element: JsonElement): List<StreamItem> = when (element) {

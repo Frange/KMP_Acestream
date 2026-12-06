@@ -151,6 +151,24 @@ object AppIcons {
     }
 
     @Composable
+    fun Cast(color: Color, size: Dp = 18.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.09f
+        // screen
+        drawLine(color, Offset(w * 0.12f, h * 0.2f), Offset(w * 0.88f, h * 0.2f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.88f, h * 0.2f), Offset(w * 0.88f, h * 0.8f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.88f, h * 0.8f), Offset(w * 0.5f, h * 0.8f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.12f, h * 0.2f), Offset(w * 0.12f, h * 0.38f), sw, StrokeCap.Round)
+        // signal waves in the bottom-left corner
+        drawArc(color, 270f, 90f, false, Offset(w * -0.28f, h * 0.45f), androidx.compose.ui.geometry.Size(w * 0.56f, h * 0.7f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = StrokeCap.Round))
+        drawArc(color, 270f, 90f, false, Offset(w * -0.5f, h * 0.2f), androidx.compose.ui.geometry.Size(w * 1.0f, h * 1.2f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = StrokeCap.Round))
+        drawCircle(color, sw * 0.9f, Offset(w * 0.12f, h * 0.8f))
+    }
+
+    @Composable
     fun ChevronUp(color: Color, size: Dp = 14.dp) = Canvas(Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height

@@ -50,9 +50,9 @@ fun ImportScreen(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(8.dp)
             ) { AppIcons.Back(MaterialTheme.colorScheme.onSurface) }
             Column {
-                Text("Importar canales", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(t("import_title"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Pega un JSON, una lista M3U o enlaces acestream:// y detectaremos los canales.",
+                    t("import_help"),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -61,14 +61,14 @@ fun ImportScreen(
         val pasteArea: @Composable (Modifier) -> Unit = { m ->
             Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { clipboard.getText()?.text?.let { text = it } }) { Text("Pegar del portapapeles") }
-                    TextButton(onClick = { text = "" }, enabled = text.isNotEmpty()) { Text("Limpiar") }
+                    OutlinedButton(onClick = { clipboard.getText()?.text?.let { text = it } }) { Text(t("import_paste")) }
+                    TextButton(onClick = { text = "" }, enabled = text.isNotEmpty()) { Text(t("import_clear")) }
                 }
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    placeholder = { Text("Pega aquí el texto…") },
+                    placeholder = { Text(t("import_placeholder")) },
                     textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 )
             }
@@ -82,19 +82,19 @@ fun ImportScreen(
             ) {
                 Text(
                     when {
-                        text.isBlank() -> "Esperando texto…"
-                        items.isEmpty() -> "No se ha detectado ningún enlace"
-                        else -> "${items.size} canales detectados" + if (groups.isNotEmpty()) " · ${groups.size} grupos" else ""
+                        text.isBlank() -> t("import_waiting")
+                        items.isEmpty() -> t("import_none")
+                        else -> t("import_detected", items.size) + (if (groups.isNotEmpty()) t("import_groups_n", groups.size) else "") + StreamImporter.countDuplicates(text).let { if (it > 0) " · " + t("import_dups", it) else "" }
                     },
                     fontWeight = FontWeight.Bold,
                     color = if (items.isEmpty() && text.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                 )
 
                 if (items.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CompactField(bulkGroup, { bulkGroup = it }, "Mismo grupo para todos…", Modifier.weight(1f))
+                    CompactField(bulkGroup, { bulkGroup = it }, t("import_same_group"), Modifier.weight(1f))
                     TextButton(enabled = bulkGroup.isNotBlank(), onClick = {
                         parsed.forEach { groupEdits[it.id] = bulkGroup.trim() }
-                    }) { Text("Aplicar") }
+                    }) { Text(t("import_apply")) }
                 }
 
                 LazyColumn(Modifier.weight(1f)) {
@@ -108,7 +108,7 @@ fun ImportScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 CompactField(item.name, { nameEdits[item.id] = it }, "Nombre", Modifier.fillMaxWidth())
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    CompactField(item.group, { groupEdits[item.id] = it }, "Grupo (opcional)", Modifier.weight(1f))
+                                    CompactField(item.group, { groupEdits[item.id] = it }, t("import_group_opt"), Modifier.weight(1f))
                                     var open by remember { mutableStateOf(false) }
                                     if (groupChoices.isNotEmpty()) Box {
                                         Box(
@@ -117,7 +117,7 @@ fun ImportScreen(
                                             contentAlignment = Alignment.Center
                                         ) { AppIcons.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, true, 12.dp) }
                                         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                                            DropdownMenuItem(text = { Text("Sin grupo") }, onClick = { open = false; groupEdits[item.id] = "" })
+                                            DropdownMenuItem(text = { Text(t("no_group")) }, onClick = { open = false; groupEdits[item.id] = "" })
                                             groupChoices.forEach { g ->
                                                 DropdownMenuItem(text = { Text(g) }, onClick = { open = false; groupEdits[item.id] = g })
                                             }
@@ -135,17 +135,17 @@ fun ImportScreen(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = !replace, onClick = { replace = false }, label = { Text("Añadir a mi lista") })
+                    FilterChip(selected = !replace, onClick = { replace = false }, label = { Text(t("import_add")) })
                     FilterChip(
                         selected = replace, onClick = { replace = true },
-                        label = { Text("Reemplazar ($existingCount)") }
+                        label = { Text(t("import_replace", existingCount)) }
                     )
                 }
                 Button(
                     onClick = { onImport(items, replace) },
                     enabled = items.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Importar ${items.size} canales") }
+                ) { Text(t("import_do", items.size)) }
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

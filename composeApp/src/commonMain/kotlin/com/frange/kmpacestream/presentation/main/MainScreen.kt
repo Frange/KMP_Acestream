@@ -151,12 +151,15 @@ private fun MainScreenContent(
         val timeshift by viewModel.timeshift.collectAsState()
         val stats by viewModel.stats.collectAsState()
         val engineUp by viewModel.engineUp.collectAsState()
+        val secondary by viewModel.secondary.collectAsState()
+        var secondaryRendered by remember { mutableStateOf(false) }
+        LaunchedEffect(secondary?.id) { secondaryRendered = false }
 
         var library by remember { mutableStateOf(getInitialStreamList()) }
         var recents by remember { mutableStateOf(StreamFavoritesManager.loadRecents()) }
         var currentId by remember { mutableStateOf("") }
         var quickInput by remember { mutableStateOf("") }
-        val initialUi = remember { StreamFavoritesManager.loadUi() }
+        val initialUi = remember { StreamFavoritesManager.loadUi().also { I18n.lang = it.language } }
         var tab by remember { mutableIntStateOf(initialUi.tab.coerceIn(0, 1)) }
         var expanded by remember { mutableStateOf(initialUi.expanded.toSet()) }
         var ignoredUpdate by remember { mutableStateOf(initialUi.ignoredUpdate) }
@@ -166,6 +169,10 @@ private fun MainScreenContent(
         var syncStatus by remember { mutableStateOf("") }
         var syncBusy by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
+        var castEnabled by remember { mutableStateOf(initialUi.castEnabled) }
+        var appliedCast by remember { mutableStateOf(initialUi.castEnabled) }
+        var language by remember { mutableStateOf(initialUi.language) }
+        var showCast by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         var update by remember { mutableStateOf<UpdateInfo?>(null) }
         var updateDialogOpen by remember { mutableStateOf(true) }
@@ -194,15 +201,26 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash) {
-            StreamFavoritesManager.saveUi(UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash))
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language) {
+            StreamFavoritesManager.saveUi(
+                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language)
+            )
+        }
+        LaunchedEffect(language) { I18n.lang = language }
+        // The engine only listens on the home network (needed to cast) when asked to: restart it on change
+        LaunchedEffect(castEnabled) {
+            if (castEnabled != appliedCast) {
+                kotlinx.coroutines.delay(400)
+                EngineControl.restart()
+                appliedCast = castEnabled
+            }
         }
         LaunchedEffect(Unit) {
             update = UpdateChecker.check()?.takeIf { it.version != ignoredUpdate }
         }
 
         fun saveLibrary(list: List<StreamItem>) {
-            library = list.distinctBy { it.id }
+            library = StreamFavoritesManager.mergeDuplicates(list)
             StreamFavoritesManager.saveFavorites(library)
             // A group with no channels is removed automatically
             val used = extraGroups.filter { g -> library.any { it.group == g } }
@@ -358,7 +376,7 @@ private fun MainScreenContent(
                         val n = applyRemote(body)
                         if (n > 0) {
                             lastRemoteHash = fp
-                            syncStatus = "Lista actualizada desde el servidor: $n canales"
+                            syncStatus = t("sync_updated", n)
                         } else if (manual) syncStatus = "✕ El servidor no tiene ningún canal"
                     }
                 }
@@ -374,9 +392,9 @@ private fun MainScreenContent(
                 val r = LibrarySync.push(serverHost, json)
                 if (r.isSuccess) {
                     lastRemoteHash = LibrarySync.fingerprint(json)
-                    syncStatus = "Lista subida al servidor: ${library.size} canales"
+                    syncStatus = t("sync_uploaded", library.size)
                 } else if (!quiet) {
-                    syncStatus = "✕ No se pudo subir: ${r.exceptionOrNull()?.message ?: "sin respuesta"}"
+                    syncStatus = t("sync_upload_fail", r.exceptionOrNull()?.message ?: t("no_response"))
                 }
                 syncBusy = false
             }
@@ -403,7 +421,7 @@ private fun MainScreenContent(
             lastReconnectAt = now
             if (reconnects >= 3) {
                 viewModel.stopPlayback()
-                lostMessage = "Se perdió la conexión con el canal. Vuelve a pulsarlo para intentarlo de nuevo."
+                lostMessage = t("lost_connection")
                 return
             }
             reconnects++
@@ -440,6 +458,8 @@ private fun MainScreenContent(
                 host = serverHost, onHost = { serverHost = it },
                 autoSync = autoSync, onAutoSync = { autoSync = it },
                 status = syncStatus, busy = syncBusy,
+                castEnabled = castEnabled, onCastEnabled = { castEnabled = it },
+                language = language, onLanguage = { language = it },
                 onDownload = { syncDown(manual = true) },
                 onUpload = { syncUp() },
                 onBack = { showSettings = false }
@@ -492,7 +512,7 @@ private fun MainScreenContent(
         val elapsedSec = ((clockMs - startedAt) / 1000).toInt().coerceAtLeast(0)
         val bg = MaterialTheme.colorScheme.background
 
-        val player: @Composable (Modifier) -> Unit = { m ->
+        val primaryPlayer: @Composable (Modifier) -> Unit = { m ->
             Box(
                 m.background(if (uiState is MainUiState.Idle) bg else Color.Black),
                 contentAlignment = Alignment.Center
@@ -523,6 +543,59 @@ private fun MainScreenContent(
             }
         }
 
+        /** One player, or two sharing the space (side by side when wide, stacked when tall). */
+        val player: @Composable (Modifier) -> Unit = { m ->
+            val sec = secondary
+            val dual = sec != null && playing
+            BoxWithConstraints(m) {
+                val sideBySide = maxWidth > maxHeight * 1.1f
+                val primaryMod = when {
+                    !dual -> Modifier.fillMaxSize()
+                    sideBySide -> Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f).fillMaxHeight()
+                    else -> Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(0.5f)
+                }
+                // The main player always sits in this same parent, so it keeps playing while the layout changes
+                Box(primaryMod) {
+                    primaryPlayer(Modifier.fillMaxSize())
+                    if (dual) PaneChrome(
+                        title = (library.find { it.id == currentId } ?: recents.find { it.id == currentId })?.name ?: currentId,
+                        onClose = {
+                            // Closing the main channel promotes the second one
+                            val next = sec!!.id
+                            viewModel.stopSecondary()
+                            play(next)
+                        }
+                    )
+                }
+                if (dual && sec != null) {
+                    val secMod = if (sideBySide) Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.5f).fillMaxHeight()
+                    else Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f)
+                    Box(secMod.background(Color.Black).padding(if (sideBySide) PaddingValues(start = 1.dp) else PaddingValues(top = 1.dp))) {
+                        val url = sec.url
+                        if (url != null) key(url) {
+                            VideoPlayer(
+                                url = url,
+                                onFirstFrame = { secondaryRendered = true; markVerified(sec.id) },
+                                startMuted = true,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        if (url == null || !secondaryRendered) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                            if (sec.error) Text(t("secondary_failed"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                            else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+                                Text(t("secondary_connecting"), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                            }
+                        }
+                        PaneChrome(
+                            title = (library.find { it.id == sec.id } ?: recents.find { it.id == sec.id })?.name ?: sec.id,
+                            onClose = { viewModel.stopSecondary() }
+                        )
+                    }
+                }
+            }
+        }
+
         val liveBar: @Composable () -> Unit = {
             if (playing && !isFullscreen) {
                 val now = library.find { it.id == currentId } ?: recents.find { it.id == currentId }
@@ -534,7 +607,8 @@ private fun MainScreenContent(
                     stats = stats,
                     onSeek = viewModel::seekTo,
                     onSkip = viewModel::skipBy,
-                    onGoLive = viewModel::goLive
+                    onGoLive = viewModel::goLive,
+                    onCast = { showCast = true }
                 )
             }
         }
@@ -557,6 +631,8 @@ private fun MainScreenContent(
                 onQuickInput = { quickInput = it },
                 tab = tab, onTab = { tab = it },
                 query = query, onQuery = { query = it },
+                canAddSecond = playing && everRendered && secondary == null,
+                onAddSecond = { viewModel.playSecondary(it.id) },
                 onPlay = { play(it.id, it.name); quickInput = "" },
                 onPlayQuick = { play(quickInput) },
                 onToggleFavorite = ::toggleFavorite,
@@ -606,24 +682,34 @@ private fun MainScreenContent(
         update?.takeIf { updateDialogOpen }?.let { u ->
             AlertDialog(
                 onDismissRequest = { updateDialogOpen = false },
-                title = { Text("Nueva versión disponible") },
+                title = { Text(t("update_title")) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Hay una versión nueva de la app: ${u.version} (tienes ${AppInfo.VERSION}). ¿Quieres descargarla?")
+                        Text(t("update_body", u.version, AppInfo.VERSION))
                         if (u.notes.isNotBlank()) Text(
                             u.notes, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 8
                         )
                     }
                 },
                 confirmButton = {
-                    Button(onClick = { updateAction(u); updateDialogOpen = false }) { Text("Descargar") }
+                    Button(onClick = { updateAction(u); updateDialogOpen = false }) { Text(t("update_download")) }
                 },
                 dismissButton = {
                     Row {
-                        TextButton(onClick = { ignoredUpdate = u.version; update = null }) { Text("Omitir esta versión") }
-                        TextButton(onClick = { updateDialogOpen = false }) { Text("Más tarde") }
+                        TextButton(onClick = { ignoredUpdate = u.version; update = null }) { Text(t("update_skip")) }
+                        TextButton(onClick = { updateDialogOpen = false }) { Text(t("update_later")) }
                     }
                 }
+            )
+        }
+
+        if (showCast) {
+            CastDialog(
+                contentId = currentId,
+                channelName = (library.find { it.id == currentId } ?: recents.find { it.id == currentId })?.name ?: currentId,
+                castEnabled = castEnabled,
+                onEnable = { castEnabled = true },
+                onDismiss = { showCast = false }
             )
         }
 
@@ -655,28 +741,28 @@ private fun MainScreenContent(
             val idValid = Regex("[0-9a-f]{40}").matches(newId)
             AlertDialog(
                 onDismissRequest = { toEdit = null },
-                title = { Text("Editar canal") },
+                title = { Text(t("edit_title")) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(editName, { editName = it }, singleLine = true, label = { Text("Nombre") },
+                        OutlinedTextField(editName, { editName = it }, singleLine = true, label = { Text(t("name")) },
                             modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(
-                            editId, { editId = it }, singleLine = true, label = { Text("ID (40 caracteres) o acestream://") },
+                            editId, { editId = it }, singleLine = true, label = { Text(t("edit_id")) },
                             isError = !idValid, modifier = Modifier.fillMaxWidth(),
-                            supportingText = { if (!idValid) Text("El ID debe tener 40 caracteres hexadecimales") },
+                            supportingText = { if (!idValid) Text(t("edit_id_bad")) },
                             trailingIcon = {
                                 Box(Modifier.clickable { copy(newId.ifEmpty { editId }) }.padding(8.dp)) {
                                     AppIcons.Copy(MaterialTheme.colorScheme.onSurfaceVariant, 16.dp)
                                 }
                             }
                         )
-                        OutlinedTextField(editGroup, { editGroup = it }, singleLine = true, label = { Text("Grupo (vacío = sin grupo)") },
+                        OutlinedTextField(editGroup, { editGroup = it }, singleLine = true, label = { Text(t("edit_group")) },
                             modifier = Modifier.fillMaxWidth())
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            GroupChip("Sin grupo", editGroup.isBlank()) { editGroup = "" }
+                            GroupChip(t("no_group"), editGroup.isBlank()) { editGroup = "" }
                             allGroups.forEach { g -> GroupChip(g, editGroup == g) { editGroup = g } }
                         }
                     }
@@ -690,9 +776,9 @@ private fun MainScreenContent(
                         saveRecents(upd(recents))
                         if (currentId == target.id) currentId = newId
                         toEdit = null
-                    }) { Text("Guardar") }
+                    }) { Text(t("save")) }
                 },
-                dismissButton = { TextButton(onClick = { toEdit = null }) { Text("Cancelar") } }
+                dismissButton = { TextButton(onClick = { toEdit = null }) { Text(t("cancel")) } }
             )
         }
 }
@@ -704,9 +790,9 @@ private fun EmptyPlayer() {
             Modifier.size(72.dp).clip(CircleShape).background(Accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) { AppIcons.Play(Accent, 30.dp) }
-        Text("Elige un canal para empezar", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(t("pick_channel"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            "Selecciona uno de la lista, pega un ID o importa tu lista de canales.",
+            t("pick_channel_help"),
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -737,6 +823,8 @@ private fun Sidebar(
     onQuickInput: (String) -> Unit,
     tab: Int, onTab: (Int) -> Unit,
     query: String, onQuery: (String) -> Unit,
+    canAddSecond: Boolean,
+    onAddSecond: (StreamItem) -> Unit,
     onPlay: (StreamItem) -> Unit,
     onPlayQuick: () -> Unit,
     onToggleFavorite: (StreamItem) -> Unit,
@@ -768,7 +856,7 @@ private fun Sidebar(
             else {
                 if (favs.isNotEmpty()) section("★", "Favoritos", favs, star = true)
                 allGroups.forEach { g -> section("g:$g", g, library.filter { it.group == g && matches(it) }) }
-                if (ungrouped.isNotEmpty()) section("∅", "Sin grupo", ungrouped)
+                if (ungrouped.isNotEmpty()) section("∅", t("no_group"), ungrouped)
             }
         }
     }
@@ -878,7 +966,7 @@ private fun Sidebar(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     AppIcons.Plus(Accent, 12.dp)
-                    Text("Importar", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(t("import"), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -886,7 +974,7 @@ private fun Sidebar(
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.05f)).padding(3.dp)
             ) {
-                listOf("Grupos", "Recientes").forEachIndexed { i, label ->
+                listOf(t("groups"), t("recents")).forEachIndexed { i, label ->
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(7.dp))
                             .background(if (tab == i) Color.White.copy(alpha = 0.12f) else Color.Transparent)
@@ -904,16 +992,16 @@ private fun Sidebar(
 
             // Search + manage groups
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompactField(query, onQuery, "Buscar canal…", Modifier.weight(1f))
+                CompactField(query, onQuery, t("search_channel"), Modifier.weight(1f))
             }
 
             if (rows.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
                         when {
-                            searching -> "Sin resultados"
-                            tab == 1 -> "Aún no has visto nada"
-                            else -> "Importa una lista para empezar"
+                            searching -> t("no_results")
+                            tab == 1 -> t("nothing_watched")
+                            else -> t("import_to_start")
                         },
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -964,13 +1052,13 @@ private fun Sidebar(
                                         IconTap({ gmenu = true }) { AppIcons.MoreVert(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
                                         DropdownMenu(expanded = gmenu, onDismissRequest = { gmenu = false }) {
                                             if (idx > 0) {
-                                                DropdownMenuItem(text = { Text("Fijar arriba") }, onClick = { gmenu = false; onPinGroup(row.title) })
-                                                DropdownMenuItem(text = { Text("Subir") }, onClick = { gmenu = false; onMoveGroup(row.title, -1) })
+                                                DropdownMenuItem(text = { Text(t("pin_top")) }, onClick = { gmenu = false; onPinGroup(row.title) })
+                                                DropdownMenuItem(text = { Text(t("move_up")) }, onClick = { gmenu = false; onMoveGroup(row.title, -1) })
                                             }
                                             if (idx in 0 until allGroups.lastIndex) {
-                                                DropdownMenuItem(text = { Text("Bajar") }, onClick = { gmenu = false; onMoveGroup(row.title, 1) })
+                                                DropdownMenuItem(text = { Text(t("move_down")) }, onClick = { gmenu = false; onMoveGroup(row.title, 1) })
                                             }
-                                            DropdownMenuItem(text = { Text("Gestionar grupos…") }, onClick = { gmenu = false; onManageGroups() })
+                                            DropdownMenuItem(text = { Text(t("manage_groups")) }, onClick = { gmenu = false; onManageGroups() })
                                         }
                                     }
                                 }
@@ -980,6 +1068,7 @@ private fun Sidebar(
                                 indented = row.indented,
                                 playing = row.item.id == currentId,
                                 inGroup = row.section.startsWith("g:"),
+                                onAddSecond = if (canAddSecond && row.item.id != currentId) ({ onAddSecond(row.item) }) else null,
                                 recentsTab = tab == 1,
                                 onPlay = { onPlay(row.item) },
                                 onToggleFavorite = { onToggleFavorite(row.item) },
@@ -1009,15 +1098,15 @@ private fun Sidebar(
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${library.size} canales", fontSize = 11.sp,
+                    t("channels_n", library.size), fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).weight(1f)
                 )
                 Text(
-                    "Ajustes", fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
+                    t("settings"), fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSettings).padding(horizontal = 8.dp, vertical = 4.dp)
                 )
                 if (library.isNotEmpty()) Text(
-                    "Exportar JSON", fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
+                    t("export_json"), fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onExport).padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
@@ -1028,6 +1117,7 @@ private fun Sidebar(
 @Composable
 private fun ChannelRow(
     item: StreamItem, indented: Boolean, playing: Boolean, inGroup: Boolean, recentsTab: Boolean,
+    onAddSecond: (() -> Unit)?,
     onPlay: () -> Unit, onToggleFavorite: () -> Unit, onEdit: () -> Unit, onCopy: () -> Unit,
     onUngroup: () -> Unit, onDelete: () -> Unit
 ) {
@@ -1060,17 +1150,18 @@ private fun ChannelRow(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
+        if (onAddSecond != null) IconTap(onAddSecond) { AppIcons.Plus(Accent, 14.dp) }
         IconTap(onToggleFavorite) {
             AppIcons.Star(if (item.isFavorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, item.isFavorite, 17.dp)
         }
         Box {
             IconTap({ menu = true }) { AppIcons.MoreVert(MaterialTheme.colorScheme.onSurfaceVariant, 16.dp) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Copiar ID") }, onClick = { menu = false; onCopy() })
-                DropdownMenuItem(text = { Text("Editar…") }, onClick = { menu = false; onEdit() })
-                if (inGroup) DropdownMenuItem(text = { Text("Quitar de «${item.group}»") }, onClick = { menu = false; onUngroup() })
+                DropdownMenuItem(text = { Text(t("copy_id")) }, onClick = { menu = false; onCopy() })
+                DropdownMenuItem(text = { Text(t("edit_menu")) }, onClick = { menu = false; onEdit() })
+                if (inGroup) DropdownMenuItem(text = { Text(t("remove_from_group", item.group)) }, onClick = { menu = false; onUngroup() })
                 DropdownMenuItem(
-                    text = { Text(if (recentsTab) "Quitar de recientes" else "Eliminar de la lista") },
+                    text = { Text(if (recentsTab) t("remove_recent") else t("remove_list")) },
                     onClick = { menu = false; onDelete() }
                 )
             }
@@ -1146,11 +1237,11 @@ private fun UpdateBanner(info: UpdateInfo, onDownload: () -> Unit, onDismiss: ()
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            "Nueva versión ${info.version} disponible (tienes ${AppInfo.VERSION})",
+            t("update_banner", info.version, AppInfo.VERSION),
             fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f)
         )
         Text(
-            "Descargar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+            t("update_download"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Accent).clickable(onClick = onDownload)
                 .padding(horizontal = 12.dp, vertical = 5.dp)
         )
@@ -1185,5 +1276,23 @@ private fun Modifier.dragReorder(
             onDragCancel = { onEnd(false) },
             onDrag = { change, amount -> change.consume(); onMove(amount.y) }
         )
+    }
+}
+
+
+/** Title (left) and a close button (top right) drawn over one of the players in the split view. */
+@Composable
+private fun PaneChrome(title: String, onClose: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Text(
+            title, fontSize = 12.sp, maxLines = 1, color = Color.White,
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp).widthIn(max = 220.dp)
+        )
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.6f)).clickable(onClick = onClose),
+            contentAlignment = Alignment.Center
+        ) { AppIcons.Close(Color.White, 12.dp) }
     }
 }

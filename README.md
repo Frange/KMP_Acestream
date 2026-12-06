@@ -13,6 +13,10 @@ Playback is powered by the open-source [Outpace engine](https://github.com/outpa
 - Volume up to 150 %, full-screen playback, Picture-in-Picture on Android.
 - Automatic reconnection (up to three attempts) when a stream drops, and channel logos when the list provides them.
 - Each link shows a green tick once it has played, or a red cross with its number of failures.
+- Two channels at once: add a second channel from the list with the `+` button; each pane has its own close button, and the second one starts muted.
+- Cast to a DLNA/UPnP smart TV (opt-in in Settings; it makes the engine listen on the local network without authentication, so enable it only on trusted networks).
+- Duplicate channels (same ID) are merged automatically.
+- Interface in Spanish (default), English, French, German, Italian and Portuguese.
 - Update notice with one-tap download (installed directly on Android).
 - `acestream://` links open the app on Android, macOS and Windows.
 - Export the library as JSON, and optionally share it across devices through a small [list server](server/README.md) on your home network (for example a Raspberry Pi).

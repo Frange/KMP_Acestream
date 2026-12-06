@@ -1,5 +1,7 @@
 package com.frange.kmpacestream.presentation.components
 
+import com.frange.kmpacestream.presentation.main.t
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +55,7 @@ fun VlcVideoPlayer(
     onToggleFullScreen: () -> Unit,
     onFirstFrame: () -> Unit,
     onProblem: () -> Unit,
+    startMuted: Boolean,
     modifier: Modifier
 ) {
     val firstFrameCallback by rememberUpdatedState(onFirstFrame)
@@ -62,7 +65,7 @@ fun VlcVideoPlayer(
     var error by remember { mutableStateOf<String?>(null) }
     var player by remember { mutableStateOf<EmbeddedMediaPlayer?>(null) }
     var playing by remember { mutableStateOf(true) }
-    var muted by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(startMuted) }
     var volume by remember { mutableFloatStateOf(100f) }
     var lastMove by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -98,12 +101,16 @@ fun VlcVideoPlayer(
                         if (!firstFrameSent) { firstFrameSent = true; firstFrameCallback() }
                     }
                 } catch (e: Exception) {
-                    SwingUtilities.invokeLater { error = "Error de render: ${e.message}" }
+                    SwingUtilities.invokeLater { error = t("vlc_render_error", e.message ?: "") }
                 }
             }
             mp.events().addMediaPlayerEventListener(object : uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter() {
                 override fun error(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer?) {
                     if (!disposed.get()) SwingUtilities.invokeLater { problemCallback() }
+                }
+
+                override fun playing(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer?) {
+                    if (startMuted) mediaPlayer?.audio()?.isMute = true
                 }
 
                 override fun finished(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer?) {
@@ -112,9 +119,10 @@ fun VlcVideoPlayer(
             })
             mp.videoSurface().set(CallbackVideoSurface(format, render, true, null))
             mp.media().play(url, ":network-caching=$networkCachingMs")
+            if (startMuted) mp.audio().isMute = true
             player = mp
         } catch (e: Throwable) {
-            error = "No se pudo iniciar VLC: ${e.message}"
+            error = t("vlc_start_error", e.message ?: "")
         }
         onDispose {
             disposed.set(true)

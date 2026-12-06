@@ -38,9 +38,9 @@ fun ExportDialog(json: String, channelCount: Int, groupCount: Int, onDismiss: ()
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column {
-                    Text("Exportar lista", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(t("export_title"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "$channelCount canales · $groupCount grupos. Puedes volver a importar este JSON en cualquier dispositivo.",
+                        t("export_info", channelCount, groupCount),
                         fontSize = 12.sp, color = muted
                     )
                 }
@@ -56,12 +56,12 @@ fun ExportDialog(json: String, channelCount: Int, groupCount: Int, onDismiss: ()
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { saveFile("kmp-acestream-lista.json", json) }) { Text("Guardar archivo…") }
+                    Button(onClick = { saveFile("kmp-acestream-lista.json", json) }) { Text(t("save_file")) }
                     OutlinedButton(onClick = { clipboard.setText(AnnotatedString(json)); copied = true }) {
-                        Text(if (copied) "Copiado" else "Copiar")
+                        Text(if (copied) t("copied") else t("copy"))
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Cerrar") }
+                    TextButton(onClick = onDismiss) { Text(t("close")) }
                 }
             }
         }

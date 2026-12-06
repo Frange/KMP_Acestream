@@ -12,6 +12,7 @@ actual fun VideoPlayer(
     onToggleFullScreen: () -> Unit,
     onFirstFrame: () -> Unit,
     onProblem: () -> Unit,
+    startMuted: Boolean,
     modifier: Modifier
 ) {
     val args = buildList {
@@ -27,6 +28,7 @@ actual fun VideoPlayer(
         onToggleFullScreen = onToggleFullScreen,
         onFirstFrame = onFirstFrame,
         onProblem = onProblem,
+        startMuted = startMuted,
         modifier = modifier
     )
 }

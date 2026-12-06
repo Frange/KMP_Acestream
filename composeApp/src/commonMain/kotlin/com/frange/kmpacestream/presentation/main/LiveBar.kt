@@ -48,6 +48,7 @@ fun LiveBar(
     onSeek: (Long) -> Unit,
     onSkip: (Long) -> Unit,
     onGoLive: () -> Unit,
+    onCast: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -65,9 +66,9 @@ fun LiveBar(
         val compact = maxWidth < 560.dp
         val sub = when {
             timeshift.message != null -> timeshift.message
-            !timeshift.supported -> "Sin retroceso"
-            !timeshift.canSeek -> "Acumulando historial…"
-            else -> "Historial ${formatClock(timeshift.endMs - timeshift.startMs)}"
+            !timeshift.supported -> t("no_rewind")
+            !timeshift.canSeek -> t("accumulating")
+            else -> t("history", formatClock(timeshift.endMs - timeshift.startMs))
         }
         val subColor = if (timeshift.message != null) ReplayAmber else muted
         val statsText = "↓ ${stats.downloadSpeedKbps} KB/s  ↑ ${stats.uploadSpeedKbps}  ● ${stats.peersCount}"
@@ -102,6 +103,10 @@ fun LiveBar(
                     Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCopyId).padding(5.dp),
                     contentAlignment = Alignment.Center
                 ) { AppIcons.Copy(muted, 14.dp) }
+                Box(
+                    Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCast).padding(5.dp),
+                    contentAlignment = Alignment.Center
+                ) { AppIcons.Cast(muted, 16.dp) }
                 Spacer(Modifier.weight(1f))
                 Text(sub ?: "", color = subColor, fontSize = 11.sp, maxLines = 1)
                 if (!compact) Text(statsText, color = muted, fontSize = 11.sp, maxLines = 1)

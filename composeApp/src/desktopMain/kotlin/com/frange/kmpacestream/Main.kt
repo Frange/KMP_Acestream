@@ -139,6 +139,11 @@ fun startAceStreamEngine() {
             put("OUTPACE_HISTORY_SECONDS", "600")
             put("OUTPACE_HISTORY_BYTES", "268435456")
             put("OUTPACE_HISTORY_TOTAL_BYTES", "402653184")
+            // Casting to a TV: the engine must accept connections from the home network
+            if (com.frange.kmpacestream.presentation.main.StreamFavoritesManager.loadUi().castEnabled) {
+                put("OUTPACE_ENABLE_CAST", "1")
+                put("OUTPACE_BIND", "0.0.0.0:6878")
+            }
         }
         engineProcess = pb.start()
         if (!shutdownHookAdded) {
@@ -177,6 +182,7 @@ fun main(args: Array<String>) {
     }
 
     registerWindowsProtocol()
+    com.frange.kmpacestream.presentation.main.EngineControl.restart = { engineProcess?.destroy() }
     startAceStreamEngine()
     // Keep the engine alive: if it exits for any reason (crash, killed), start it again
     Thread({

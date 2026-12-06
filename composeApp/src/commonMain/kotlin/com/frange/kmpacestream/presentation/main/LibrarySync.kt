@@ -28,12 +28,12 @@ object LibrarySync {
     /** Downloads the list. Fails (without side effects) when the server is not reachable. */
     suspend fun fetch(input: String): kotlin.Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val url = urlFor(input) ?: error("Sin dirección")
+            val url = urlFor(input) ?: error(t("srv_no_address"))
             val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 2500
             c.readTimeout = 5000
             try {
-                if (c.responseCode !in 200..299) error("El servidor respondió ${c.responseCode}")
+                if (c.responseCode !in 200..299) error(t("srv_responded", c.responseCode))
                 c.inputStream.bufferedReader().use { it.readText() }
             } finally {
                 c.disconnect()
@@ -43,7 +43,7 @@ object LibrarySync {
 
     suspend fun push(input: String, json: String): kotlin.Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val url = urlFor(input) ?: error("Sin dirección")
+            val url = urlFor(input) ?: error(t("srv_no_address"))
             val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 2500
             c.readTimeout = 5000
@@ -52,7 +52,7 @@ object LibrarySync {
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             try {
                 c.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                if (c.responseCode !in 200..299) error("El servidor respondió ${c.responseCode}")
+                if (c.responseCode !in 200..299) error(t("srv_responded", c.responseCode))
             } finally {
                 c.disconnect()
             }

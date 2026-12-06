@@ -14,7 +14,10 @@ data class UiPrefs(
     val serverHost: String = "192.168.1.7",
     val autoSync: Boolean = true,
     /** Hash of the last server list that was applied, so unchanged lists do not overwrite local edits. */
-    val lastRemoteHash: String = ""
+    val lastRemoteHash: String = "",
+    /** Lets the engine accept connections from the home network so a TV can fetch the stream. */
+    val castEnabled: Boolean = false,
+    val language: String = "es"
 )
 
 /** Local persistence for the channel library (favorites.json) and recents (recents.json). */
@@ -31,8 +34,29 @@ object StreamFavoritesManager {
     private val libraryFile get() = File(appDir, "favorites.json")
     private val recentsFile get() = File(appDir, "recents.json")
 
-    fun loadFavorites(): List<StreamItem> = load(libraryFile).distinctBy { it.id }
-    fun saveFavorites(items: List<StreamItem>) = save(libraryFile, items.distinctBy { it.id })
+    fun loadFavorites(): List<StreamItem> = mergeDuplicates(load(libraryFile))
+    fun saveFavorites(items: List<StreamItem>) = save(libraryFile, mergeDuplicates(items))
+    /**
+     * Keeps a single entry per content id (at the position of its first appearance), combining what the
+     * copies know: favorite, group, logo, name, the green tick and the lowest failure count.
+     */
+    fun mergeDuplicates(items: List<StreamItem>): List<StreamItem> {
+        if (items.size < 2) return items
+        val byId = LinkedHashMap<String, StreamItem>()
+        for (it in items) {
+            val prev = byId[it.id]
+            byId[it.id] = if (prev == null) it else prev.copy(
+                name = if (prev.name.isBlank() || prev.name == prev.id) it.name else prev.name,
+                isFavorite = prev.isFavorite || it.isFavorite,
+                group = prev.group.ifBlank { it.group },
+                logo = prev.logo.ifBlank { it.logo },
+                verified = prev.verified || it.verified,
+                failures = if (prev.verified || it.verified) 0 else minOf(prev.failures, it.failures)
+            )
+        }
+        return byId.values.toList()
+    }
+
     fun loadRecents(): List<StreamItem> = load(recentsFile).distinctBy { it.id }.take(30)
     fun saveRecents(items: List<StreamItem>) = save(recentsFile, items.distinctBy { it.id }.take(30))
 

@@ -1,5 +1,7 @@
 package com.frange.kmpacestream.presentation.components
 
+import com.frange.kmpacestream.presentation.main.t
+
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,13 +39,14 @@ fun AndroidVideoPlayer(
     onToggleFullScreen: () -> Unit,
     onFirstFrame: () -> Unit,
     onProblem: () -> Unit,
+    startMuted: Boolean,
     modifier: Modifier
 ) {
     val problem by rememberUpdatedState(onProblem)
     val context = LocalContext.current
     val firstFrame by rememberUpdatedState(onFirstFrame)
     var playing by remember { mutableStateOf(true) }
-    var muted by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(startMuted) }
     var volume by remember { mutableFloatStateOf(100f) }
     var error by remember { mutableStateOf<String?>(null) }
     var controlsUntil by remember { mutableLongStateOf(System.currentTimeMillis() + 3000) }
@@ -55,7 +58,7 @@ fun AndroidVideoPlayer(
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() { firstFrame() }
             override fun onPlayerError(e: PlaybackException) {
-                error = "Error de reproducción: ${e.errorCodeName}"
+                error = t("player_error", e.errorCodeName)
                 problem()
             }
 
@@ -65,6 +68,7 @@ fun AndroidVideoPlayer(
         }
         exo.addListener(listener)
         exo.setMediaItem(MediaItem.fromUri(url))
+        exo.volume = if (startMuted) 0f else 1f
         exo.playWhenReady = true
         exo.prepare()
         onDispose {
