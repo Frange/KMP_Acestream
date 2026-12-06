@@ -43,6 +43,9 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Start the engine with the app so it is already running when the first link is opened
+        com.frange.kmpacestream.platform.OutpaceEngineService.start(this)
+
         handleIntent(intent)
 
         setContent {
