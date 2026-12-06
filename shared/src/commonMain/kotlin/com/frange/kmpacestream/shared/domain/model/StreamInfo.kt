@@ -31,7 +31,9 @@ data class StreamItem(
     val isFavorite: Boolean = false,
     val lastPlayed: Long? = null,
     val group: String = "",
-    val logo: String = ""
+    val logo: String = "",
+    /** True once this link has connected and rendered video at least once. */
+    val verified: Boolean = false
 )
 
 @Serializable

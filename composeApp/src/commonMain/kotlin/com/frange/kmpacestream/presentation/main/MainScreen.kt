@@ -34,6 +34,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private val Accent = Color(0xFF4C8DFF)
 private val Gold = Color(0xFFFFC53D)
+private val VerifiedGreen = Color(0xFF3DDC84)
 
 /** Centers text inside its line box so text and icons share the same optical center in rows. */
 private val CenteredLines = androidx.compose.ui.text.style.LineHeightStyle(
@@ -225,6 +226,21 @@ private fun MainScreenContent(
             saveRecents(listOf(item) + recents.filter { it.id != clean })
         }
 
+        fun markVerified(id: String) {
+            fun mark(l: List<StreamItem>) = l.map { if (it.id == id && !it.verified) it.copy(verified = true) else it }
+            if (library.any { it.id == id && !it.verified }) saveLibrary(mark(library))
+            if (recents.any { it.id == id && !it.verified }) saveRecents(mark(recents))
+        }
+
+        fun moveChannel(id: String, otherId: String) {
+            val l = library.toMutableList()
+            val i = l.indexOfFirst { it.id == id }
+            val j = l.indexOfFirst { it.id == otherId }
+            if (i < 0 || j < 0) return
+            val t = l[i]; l[i] = l[j]; l[j] = t
+            saveLibrary(l)
+        }
+
         fun toggleFavorite(item: StreamItem) {
             val now = !(library.find { it.id == item.id }?.isFavorite ?: item.isFavorite)
             val inLib = library.any { it.id == item.id }
@@ -244,10 +260,12 @@ private fun MainScreenContent(
         if (showImport) {
             ImportScreen(
                 existingCount = library.size,
+                existingGroups = allGroups,
                 onBack = { showImport = false },
                 onImport = { items, replace ->
                     val favs = library.filter { it.isFavorite }.map { it.id }.toSet()
-                    val merged = items.map { it.copy(isFavorite = it.id in favs) }
+                    val seen = (library + recents).filter { it.verified }.map { it.id }.toSet()
+                    val merged = items.map { it.copy(isFavorite = it.id in favs, verified = it.id in seen) }
                     saveLibrary(if (replace) merged else (library + merged.filter { n -> library.none { it.id == n.id } }))
                     tab = 0; groupFilter = null; query = ""
                     showImport = false
@@ -283,7 +301,7 @@ private fun MainScreenContent(
                                 initialBufferSeconds = 3,
                                 onBufferChanged = {},
                                 onToggleFullScreen = onToggleFullscreen,
-                                onFirstFrame = { everRendered = true },
+                                onFirstFrame = { everRendered = true; markVerified(currentId) },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -320,6 +338,7 @@ private fun MainScreenContent(
                 expanded = expanded,
                 onToggleSection = { k -> expanded = if (k in expanded) expanded - k else expanded + k },
                 onMoveGroup = ::moveGroup,
+                onMoveChannel = ::moveChannel,
                 onPinGroup = ::pinGroup,
                 onManageGroups = { showGroups = true },
                 currentId = currentId.takeIf { uiState is MainUiState.Playing || uiState is MainUiState.Loading },
@@ -450,7 +469,10 @@ private fun EmptyPlayer() {
 
 private sealed interface SidebarRow {
     data class Header(val key: String, val title: String, val count: Int, val expanded: Boolean, val star: Boolean) : SidebarRow
-    data class Channel(val key: String, val item: StreamItem, val indented: Boolean, val section: String) : SidebarRow
+    data class Channel(
+        val key: String, val item: StreamItem, val indented: Boolean, val section: String,
+        val prevId: String? = null, val nextId: String? = null
+    ) : SidebarRow
 }
 
 @Composable
@@ -459,6 +481,7 @@ private fun Sidebar(
     expanded: Set<String>,
     onToggleSection: (String) -> Unit,
     onMoveGroup: (String, Int) -> Unit,
+    onMoveChannel: (id: String, otherId: String) -> Unit,
     onPinGroup: (String) -> Unit,
     library: List<StreamItem>,
     recents: List<StreamItem>,
@@ -478,6 +501,7 @@ private fun Sidebar(
     onDelete: (StreamItem) -> Unit,
     onImport: () -> Unit
 ) {
+    var reorder by remember { mutableStateOf(false) }
     val searching = query.isNotBlank()
     fun matches(i: StreamItem) = !searching || i.name.contains(query, true) || i.id.contains(query, true)
 
@@ -492,9 +516,13 @@ private fun Sidebar(
                 if (items.isEmpty() && searching) return
                 val open = searching || key in expanded
                 add(SidebarRow.Header(key, title, items.size, open, star))
-                if (open) items.forEach { add(SidebarRow.Channel("$key|${it.id}", it, true, key)) }
+                if (open) items.forEachIndexed { i, it ->
+                    add(SidebarRow.Channel("$key|${it.id}", it, true, key, items.getOrNull(i - 1)?.id, items.getOrNull(i + 1)?.id))
+                }
             }
-            if (flat) ungrouped.forEach { add(SidebarRow.Channel("u|${it.id}", it, false, "")) }
+            if (flat) ungrouped.forEachIndexed { i, it ->
+                add(SidebarRow.Channel("u|${it.id}", it, false, "", ungrouped.getOrNull(i - 1)?.id, ungrouped.getOrNull(i + 1)?.id))
+            }
             else {
                 if (favs.isNotEmpty()) section("★", "Favoritos", favs, star = true)
                 allGroups.forEach { g -> section("g:$g", g, library.filter { it.group == g && matches(it) }) }
@@ -549,6 +577,16 @@ private fun Sidebar(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CompactField(query, onQuery, "Buscar canal…", Modifier.weight(1f))
                 if (tab == 0) Row(
+                    Modifier.height(34.dp).clip(RoundedCornerShape(8.dp))
+                        .background(if (reorder) Accent.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.07f))
+                        .clickable { reorder = !reorder }.padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    AppIcons.ChevronUp(if (reorder) Accent else MaterialTheme.colorScheme.onSurface, 12.dp)
+                    Text("Ordenar", fontSize = 12.sp, color = if (reorder) Accent else MaterialTheme.colorScheme.onSurface)
+                }
+                if (tab == 0) Row(
                     Modifier.height(34.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.07f))
                         .clickable(onClick = onManageGroups).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -593,7 +631,13 @@ private fun Sidebar(
                                     color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f)
                                 )
                                 Text("${row.count}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (row.key.startsWith("g:")) {
+                                if (row.key.startsWith("g:") && reorder) {
+                                    val gi = allGroups.indexOf(row.title)
+                                    if (gi > 0) IconTap({ onMoveGroup(row.title, -1) }) { AppIcons.ChevronUp(Accent, 15.dp) }
+                                    else Spacer(Modifier.size(25.dp))
+                                    if (gi in 0 until allGroups.lastIndex) IconTap({ onMoveGroup(row.title, 1) }) { AppIcons.Chevron(Accent, true, 15.dp) }
+                                    else Spacer(Modifier.size(25.dp))
+                                } else if (row.key.startsWith("g:")) {
                                     var gmenu by remember { mutableStateOf(false) }
                                     val idx = allGroups.indexOf(row.title)
                                     Box {
@@ -616,6 +660,11 @@ private fun Sidebar(
                                 indented = row.indented,
                                 playing = row.item.id == currentId,
                                 inGroup = row.section.startsWith("g:"),
+                                reorder = reorder && tab == 0,
+                                onUp = { row.prevId?.let { onMoveChannel(row.item.id, it) } },
+                                onDown = { row.nextId?.let { onMoveChannel(row.item.id, it) } },
+                                hasUp = row.prevId != null,
+                                hasDown = row.nextId != null,
                                 recentsTab = tab == 1,
                                 onPlay = { onPlay(row.item) },
                                 onToggleFavorite = { onToggleFavorite(row.item) },
@@ -640,6 +689,7 @@ private fun Sidebar(
 @Composable
 private fun ChannelRow(
     item: StreamItem, indented: Boolean, playing: Boolean, inGroup: Boolean, recentsTab: Boolean,
+    reorder: Boolean, hasUp: Boolean, hasDown: Boolean, onUp: () -> Unit, onDown: () -> Unit,
     onPlay: () -> Unit, onToggleFavorite: () -> Unit, onEdit: () -> Unit, onCopy: () -> Unit,
     onUngroup: () -> Unit, onDelete: () -> Unit
 ) {
@@ -653,15 +703,23 @@ private fun ChannelRow(
     ) {
         ChannelAvatar(item, size = 32)
         Column(Modifier.weight(1f)) {
-            Text(
-                item.name, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                color = if (playing) Accent else MaterialTheme.colorScheme.onSurface
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    item.name, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    color = if (playing) Accent else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (item.verified) AppIcons.Check(VerifiedGreen, 13.dp)
+            }
             Text(
                 item.id, maxLines = 1, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
+        if (reorder) {
+            if (hasUp) IconTap(onUp) { AppIcons.ChevronUp(Accent, 16.dp) } else Spacer(Modifier.size(26.dp))
+            if (hasDown) IconTap(onDown) { AppIcons.Chevron(Accent, true, 16.dp) } else Spacer(Modifier.size(26.dp))
+        } else {
         IconTap(onToggleFavorite) {
             AppIcons.Star(if (item.isFavorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, item.isFavorite, 17.dp)
         }
@@ -676,6 +734,7 @@ private fun ChannelRow(
                     onClick = { menu = false; onDelete() }
                 )
             }
+        }
         }
     }
 }

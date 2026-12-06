@@ -142,6 +142,15 @@ object AppIcons {
     }
 
     @Composable
+    fun Check(color: Color, size: Dp = 14.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.16f
+        drawLine(color, Offset(w * 0.15f, h * 0.55f), Offset(w * 0.4f, h * 0.78f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.4f, h * 0.78f), Offset(w * 0.85f, h * 0.25f), sw, StrokeCap.Round)
+    }
+
+    @Composable
     fun ChevronUp(color: Color, size: Dp = 14.dp) = Canvas(Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height

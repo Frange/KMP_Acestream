@@ -24,16 +24,23 @@ import com.frange.kmpacestream.shared.domain.model.StreamItem
 @Composable
 fun ImportScreen(
     existingCount: Int,
+    existingGroups: List<String>,
     onBack: () -> Unit,
     onImport: (items: List<StreamItem>, replace: Boolean) -> Unit
 ) {
     var text by remember { mutableStateOf("") }
     var replace by remember { mutableStateOf(false) }
-    val items = remember(text) { StreamImporter.parse(text) }
+    val parsed = remember(text) { StreamImporter.parse(text) }
+    // Per-channel edits made in the preview, kept while the text changes
+    val nameEdits = remember { mutableStateMapOf<String, String>() }
+    val groupEdits = remember { mutableStateMapOf<String, String>() }
+    val items = parsed.map { it.copy(name = nameEdits[it.id] ?: it.name, group = groupEdits[it.id] ?: it.group) }
     val groups = remember(items) { items.map { it.group }.filter { it.isNotBlank() }.distinct() }
+    val groupChoices = (existingGroups + parsed.map { it.group }).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+    var bulkGroup by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -51,9 +58,8 @@ fun ImportScreen(
             }
         }
 
-        Row(Modifier.weight(1f).fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Left: paste area
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val pasteArea: @Composable (Modifier) -> Unit = { m ->
+            Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { clipboard.getText()?.text?.let { text = it } }) { Text("Pegar del portapapeles") }
                     TextButton(onClick = { text = "" }, enabled = text.isNotEmpty()) { Text("Limpiar") }
@@ -67,9 +73,10 @@ fun ImportScreen(
                 )
             }
 
-            // Right: detection preview
+        }
+        val preview: @Composable (Modifier) -> Unit = { m ->
             Column(
-                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp))
+                m.clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surface).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -83,6 +90,13 @@ fun ImportScreen(
                     color = if (items.isEmpty() && text.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                 )
 
+                if (items.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompactField(bulkGroup, { bulkGroup = it }, "Mismo grupo para todos…", Modifier.weight(1f))
+                    TextButton(enabled = bulkGroup.isNotBlank(), onClick = {
+                        parsed.forEach { groupEdits[it.id] = bulkGroup.trim() }
+                    }) { Text("Aplicar") }
+                }
+
                 LazyColumn(Modifier.weight(1f)) {
                     items(items, key = { it.id }) { item ->
                         Row(
@@ -91,11 +105,28 @@ fun ImportScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             ChannelAvatar(item, size = 34)
-                            Column(Modifier.weight(1f)) {
-                                Text(item.name, fontSize = 13.sp, maxLines = 1, fontWeight = FontWeight.Medium)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                CompactField(item.name, { nameEdits[item.id] = it }, "Nombre", Modifier.fillMaxWidth())
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    CompactField(item.group, { groupEdits[item.id] = it }, "Grupo (opcional)", Modifier.weight(1f))
+                                    var open by remember { mutableStateOf(false) }
+                                    if (groupChoices.isNotEmpty()) Box {
+                                        Box(
+                                            Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f))
+                                                .clickable { open = true },
+                                            contentAlignment = Alignment.Center
+                                        ) { AppIcons.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, true, 12.dp) }
+                                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                                            DropdownMenuItem(text = { Text("Sin grupo") }, onClick = { open = false; groupEdits[item.id] = "" })
+                                            groupChoices.forEach { g ->
+                                                DropdownMenuItem(text = { Text(g) }, onClick = { open = false; groupEdits[item.id] = g })
+                                            }
+                                        }
+                                    }
+                                }
                                 Text(
-                                    listOf(item.group, item.id.take(10) + "…").filter { it.isNotBlank() }.joinToString(" · "),
-                                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
+                                    item.id.take(10) + "…", fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
                                 )
                             }
                         }
@@ -115,6 +146,19 @@ fun ImportScreen(
                     enabled = items.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Importar ${items.size} canales") }
+            }
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            if (maxWidth < 700.dp) {
+                Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pasteArea(Modifier.fillMaxWidth().weight(0.4f))
+                    preview(Modifier.fillMaxWidth().weight(0.6f))
+                }
+            } else {
+                Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    pasteArea(Modifier.weight(1f).fillMaxHeight())
+                    preview(Modifier.weight(1f).fillMaxHeight())
+                }
             }
         }
     }
