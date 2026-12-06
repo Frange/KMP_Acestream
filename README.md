@@ -12,6 +12,7 @@ Playback is powered by the open-source [Outpace engine](https://github.com/outpa
 - Channel groups: create, rename, delete, reorder, and assign channels. Favorites and recent channels.
 - Volume up to 150 %, full-screen playback.
 - `acestream://` links open the app on Android, macOS and Windows.
+- Export the library as JSON, and optionally share it across devices through a small [list server](server/README.md) on your home network (for example a Raspberry Pi).
 
 ## Downloads
 
@@ -48,6 +49,7 @@ The GitHub Actions workflow in [`.github/workflows/build.yml`](.github/workflows
 - `composeApp/` – UI and platform code (`commonMain`, `androidMain`, `desktopMain`).
 - `shared/` – engine API client and repository.
 - `scripts/` – build scripts for macOS and Windows.
+- `server/` – optional list server (single Python file) for sharing the channel list on a home network.
 
 ## License
 

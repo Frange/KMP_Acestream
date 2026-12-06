@@ -37,6 +37,7 @@ import com.frange.kmpacestream.presentation.components.AppIcons
 import com.frange.kmpacestream.presentation.components.VideoPlayer
 import com.frange.kmpacestream.shared.domain.core.toUiText
 import com.frange.kmpacestream.shared.domain.model.StreamItem
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 private val Accent = Color(0xFF4C8DFF)
@@ -135,6 +136,13 @@ private fun MainScreenContent(
         var tab by remember { mutableIntStateOf(initialUi.tab.coerceIn(0, 1)) }
         var expanded by remember { mutableStateOf(initialUi.expanded.toSet()) }
         var ignoredUpdate by remember { mutableStateOf(initialUi.ignoredUpdate) }
+        var serverHost by remember { mutableStateOf(initialUi.serverHost) }
+        var autoSync by remember { mutableStateOf(initialUi.autoSync) }
+        var lastRemoteHash by remember { mutableStateOf(initialUi.lastRemoteHash) }
+        var syncStatus by remember { mutableStateOf("") }
+        var syncBusy by remember { mutableStateOf(false) }
+        var showSettings by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
         var update by remember { mutableStateOf<UpdateInfo?>(null) }
         var startedAt by remember { mutableLongStateOf(0L) }
         var everRendered by remember { mutableStateOf(false) }
@@ -153,8 +161,8 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate) {
-            StreamFavoritesManager.saveUi(UiPrefs(tab, expanded.toList(), ignoredUpdate))
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash) {
+            StreamFavoritesManager.saveUi(UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash))
         }
         LaunchedEffect(Unit) {
             update = UpdateChecker.check()?.takeIf { it.version != ignoredUpdate }
@@ -276,6 +284,62 @@ private fun MainScreenContent(
             saveRecents(recents.map { if (it.id == item.id) it.copy(isFavorite = now) else it })
         }
 
+        /** Replaces the library with the server's list, keeping local "verified" ticks. */
+        fun applyRemote(json: String): Int {
+            val items = StreamImporter.parse(json)
+            if (items.isEmpty()) return 0
+            val seen = (library + recents).filter { it.verified }.map { it.id }.toSet()
+            saveLibrary(items.map { it.copy(verified = it.id in seen) })
+            val order = (LibrarySync.groupOrder(json) + items.map { it.group }).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+            saveExtraGroups(order)
+            return items.size
+        }
+
+        fun syncDown(manual: Boolean) {
+            if (syncBusy) return
+            syncBusy = true
+            scope.launch {
+                val r = LibrarySync.fetch(serverHost)
+                val body = r.getOrNull()
+                if (body == null) {
+                    // Server not reachable: leave the list untouched
+                    if (manual) syncStatus = "✕ No se pudo conectar con ${LibrarySync.urlFor(serverHost)}"
+                } else {
+                    val fp = LibrarySync.fingerprint(body)
+                    if (!manual && fp == lastRemoteHash) {
+                        // nothing new on the server
+                    } else {
+                        val n = applyRemote(body)
+                        if (n > 0) {
+                            lastRemoteHash = fp
+                            syncStatus = "Lista actualizada desde el servidor: $n canales"
+                        } else if (manual) syncStatus = "✕ El servidor no tiene ningún canal"
+                    }
+                }
+                syncBusy = false
+            }
+        }
+
+        fun syncUp() {
+            if (syncBusy) return
+            syncBusy = true
+            scope.launch {
+                val json = StreamExporter.toJson(library, allGroups)
+                val r = LibrarySync.push(serverHost, json)
+                if (r.isSuccess) {
+                    lastRemoteHash = LibrarySync.fingerprint(json)
+                    syncStatus = "Lista subida al servidor: ${library.size} canales"
+                } else {
+                    syncStatus = "✕ No se pudo subir: ${r.exceptionOrNull()?.message ?: "sin respuesta"}"
+                }
+                syncBusy = false
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            if (autoSync && LibrarySync.urlFor(serverHost) != null) syncDown(manual = false)
+        }
+
         val launchLink by LaunchLinks.pending.collectAsState()
         LaunchedEffect(launchLink) {
             launchLink?.let {
@@ -283,6 +347,18 @@ private fun MainScreenContent(
                 play(it)
                 LaunchLinks.pending.value = null
             }
+        }
+
+        if (showSettings) {
+            SettingsScreen(
+                host = serverHost, onHost = { serverHost = it },
+                autoSync = autoSync, onAutoSync = { autoSync = it },
+                status = syncStatus, busy = syncBusy,
+                onDownload = { syncDown(manual = true) },
+                onUpload = { syncUp() },
+                onBack = { showSettings = false }
+            )
+            return
         }
 
         if (showImport) {
@@ -387,7 +463,8 @@ private fun MainScreenContent(
                     else saveLibrary(library.filter { it.id != item.id })
                 },
                 onImport = { showImport = true },
-                onExport = { showExport = true }
+                onExport = { showExport = true },
+                onSettings = { showSettings = true }
             )
         }
 
@@ -542,7 +619,8 @@ private fun Sidebar(
     onUngroup: (StreamItem) -> Unit,
     onDelete: (StreamItem) -> Unit,
     onImport: () -> Unit,
-    onExport: () -> Unit
+    onExport: () -> Unit,
+    onSettings: () -> Unit
 ) {
     var reorder by remember { mutableStateOf(false) }
     val searching = query.isNotBlank()
@@ -842,6 +920,10 @@ private fun Sidebar(
                 Text(
                     "${library.size} canales", fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).weight(1f)
+                )
+                Text(
+                    "Ajustes", fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSettings).padding(horizontal = 8.dp, vertical = 4.dp)
                 )
                 if (library.isNotEmpty()) Text(
                     "Exportar JSON", fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,

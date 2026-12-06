@@ -9,7 +9,12 @@ import java.io.File
 data class UiPrefs(
     val tab: Int = 0,
     val expanded: List<String> = emptyList(),
-    val ignoredUpdate: String = ""
+    val ignoredUpdate: String = "",
+    /** Home server (e.g. a Raspberry Pi) that stores the shared channel list. */
+    val serverHost: String = "192.168.1.7",
+    val autoSync: Boolean = true,
+    /** Hash of the last server list that was applied, so unchanged lists do not overwrite local edits. */
+    val lastRemoteHash: String = ""
 )
 
 /** Local persistence for the channel library (favorites.json) and recents (recents.json). */
