@@ -51,7 +51,8 @@ object StreamImporter {
             id = id,
             name = str(NAME_KEYS)?.trim() ?: id,
             group = str(GROUP_KEYS)?.trim().orEmpty(),
-            logo = str(LOGO_KEYS)?.trim().orEmpty()
+            logo = str(LOGO_KEYS)?.trim().orEmpty(),
+            isFavorite = (obj["favorite"] as? JsonPrimitive)?.contentOrNull == "true"
         )
     }
 

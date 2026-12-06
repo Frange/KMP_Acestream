@@ -149,6 +149,7 @@ private fun MainScreenContent(
         var editGroup by remember { mutableStateOf("") }
         var extraGroups by remember { mutableStateOf(StreamFavoritesManager.loadGroups()) }
         var showGroups by remember { mutableStateOf(false) }
+        var showExport by remember { mutableStateOf(false) }
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
@@ -292,7 +293,7 @@ private fun MainScreenContent(
                 onImport = { items, replace ->
                     val favs = library.filter { it.isFavorite }.map { it.id }.toSet()
                     val seen = (library + recents).filter { it.verified }.map { it.id }.toSet()
-                    val merged = items.map { it.copy(isFavorite = it.id in favs, verified = it.id in seen) }
+                    val merged = items.map { it.copy(isFavorite = it.isFavorite || it.id in favs, verified = it.id in seen) }
                     saveLibrary(if (replace) merged else (library + merged.filter { n -> library.none { it.id == n.id } }))
                     tab = 0; groupFilter = null; query = ""
                     showImport = false
@@ -385,7 +386,8 @@ private fun MainScreenContent(
                     if (tab == 1) saveRecents(recents.filter { it.id != item.id })
                     else saveLibrary(library.filter { it.id != item.id })
                 },
-                onImport = { showImport = true }
+                onImport = { showImport = true },
+                onExport = { showExport = true }
             )
         }
 
@@ -417,6 +419,15 @@ private fun MainScreenContent(
                     }
                 }
             }
+        }
+
+        if (showExport) {
+            ExportDialog(
+                json = remember(library, allGroups) { StreamExporter.toJson(library, allGroups) },
+                channelCount = library.size,
+                groupCount = allGroups.size,
+                onDismiss = { showExport = false }
+            )
         }
 
         if (showGroups) {
@@ -530,7 +541,8 @@ private fun Sidebar(
     onCopy: (StreamItem) -> Unit,
     onUngroup: (StreamItem) -> Unit,
     onDelete: (StreamItem) -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    onExport: () -> Unit
 ) {
     var reorder by remember { mutableStateOf(false) }
     val searching = query.isNotBlank()
@@ -826,10 +838,16 @@ private fun Sidebar(
                 }
             }
 
-            Text(
-                "${library.size} canales", fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${library.size} canales", fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).weight(1f)
+                )
+                if (library.isNotEmpty()) Text(
+                    "Exportar JSON", fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onExport).padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
         }
     }
 }
