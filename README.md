@@ -14,7 +14,8 @@ Playback is powered by the open-source [Outpace engine](https://github.com/outpa
 - Automatic reconnection (up to three attempts) when a stream drops, and channel logos when the list provides them.
 - Each link shows a green tick once it has played, or a red cross with its number of failures.
 - Two channels at once: add a second channel from the list with the `+` button; each pane has its own close button, and the second one starts muted.
-- Cast to a DLNA/UPnP smart TV (opt-in in Settings; it makes the engine listen on the local network without authentication, so enable it only on trusted networks).
+- Playback buffer indicator (buffer, network margin, stall count) with a configurable or automatic buffer size.
+- Cast to a DLNA/UPnP smart TV, choosing video 1, video 2 or both (two TVs) in split view (opt-in in Settings; it makes the engine listen on the local network without authentication, so enable it only on trusted networks).
 - Duplicate channels (same ID) are merged automatically.
 - Interface in Spanish (default), English, French, German, Italian and Portuguese.
 - Update notice with one-tap download (installed directly on Android).
