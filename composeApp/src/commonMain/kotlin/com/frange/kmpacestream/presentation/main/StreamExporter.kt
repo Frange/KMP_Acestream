@@ -31,6 +31,8 @@ object StreamExporter {
                         if (c.group.isNotBlank()) put("group", c.group)
                         if (c.logo.isNotBlank()) put("logo", c.logo)
                         if (c.isFavorite) put("favorite", true)
+                        if (c.verified) put("verified", true)
+                        if (c.failures > 0) put("failures", c.failures)
                     })
                 }
             })

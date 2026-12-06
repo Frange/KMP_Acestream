@@ -14,7 +14,8 @@ It listens on port `8787` and stores the list in `library.json` next to the scri
 In the app, open **Ajustes** and enter the server address (for example `192.168.1.7`). The app then:
 
 - downloads the list when it starts (only if it changed since the last download) and when you press **Descargar ahora**;
-- uploads your current list when you press **Subir mi lista al servidor**.
+- uploads your current list when you press **Subir mi lista al servidor**;
+- uploads it again a few seconds after a link's result changes (a green tick when it played, a red cross with the number of failures), so every device sees which links work. This only starts once the device has received the server's list at least once, so a fresh install never overwrites it.
 
 If the server cannot be reached, the app leaves your list untouched.
 

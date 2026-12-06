@@ -80,6 +80,14 @@ private val AppColors = darkColorScheme(
     error = Color(0xFFFF6B7A)
 )
 
+/**
+ * Combines the "worked / failed" state of an incoming item with the local one: when the incoming item
+ * carries a result (verified or failures) it wins, otherwise the local result is kept.
+ */
+private fun mergeFlags(incoming: StreamItem, local: StreamItem?): StreamItem =
+    if (incoming.verified || incoming.failures > 0 || local == null) incoming
+    else incoming.copy(verified = local.verified, failures = local.failures)
+
 private fun getInitialStreamList(): List<StreamItem> = StreamFavoritesManager.loadFavorites()
 
 private val HASH_40 = Regex("(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
@@ -149,6 +157,7 @@ private fun MainScreenContent(
         var startedAt by remember { mutableLongStateOf(0L) }
         var everRendered by remember { mutableStateOf(false) }
         var attempt by remember { mutableIntStateOf(0) }
+        var resultsTick by remember { mutableIntStateOf(0) }
         var failureCounted by remember { mutableStateOf(false) }
         var clockMs by remember { mutableLongStateOf(0L) }
         val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
@@ -284,13 +293,13 @@ private fun MainScreenContent(
         fun markVerified(id: String) {
             fun mark(l: List<StreamItem>) =
                 l.map { if (it.id == id && (!it.verified || it.failures > 0)) it.copy(verified = true, failures = 0) else it }
-            if (library.any { it.id == id && (!it.verified || it.failures > 0) }) saveLibrary(mark(library))
+            if (library.any { it.id == id && (!it.verified || it.failures > 0) }) { saveLibrary(mark(library)); resultsTick++ }
             if (recents.any { it.id == id && (!it.verified || it.failures > 0) }) saveRecents(mark(recents))
         }
 
         fun markFailed(id: String) {
             fun mark(l: List<StreamItem>) = l.map { if (it.id == id) it.copy(failures = it.failures + 1) else it }
-            if (library.any { it.id == id }) saveLibrary(mark(library))
+            if (library.any { it.id == id }) { saveLibrary(mark(library)); resultsTick++ }
             if (recents.any { it.id == id }) saveRecents(mark(recents))
         }
 
@@ -306,7 +315,7 @@ private fun MainScreenContent(
             val items = StreamImporter.parse(json)
             if (items.isEmpty()) return 0
             val known = (library + recents).associateBy { it.id }
-            saveLibrary(items.map { it.copy(verified = known[it.id]?.verified == true, failures = known[it.id]?.failures ?: 0) })
+            saveLibrary(items.map { mergeFlags(it, known[it.id]) })
             val order = (LibrarySync.groupOrder(json) + items.map { it.group }).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
             saveExtraGroups(order)
             return items.size
@@ -337,7 +346,7 @@ private fun MainScreenContent(
             }
         }
 
-        fun syncUp() {
+        fun syncUp(quiet: Boolean = false) {
             if (syncBusy) return
             syncBusy = true
             scope.launch {
@@ -346,7 +355,7 @@ private fun MainScreenContent(
                 if (r.isSuccess) {
                     lastRemoteHash = LibrarySync.fingerprint(json)
                     syncStatus = "Lista subida al servidor: ${library.size} canales"
-                } else {
+                } else if (!quiet) {
                     syncStatus = "✕ No se pudo subir: ${r.exceptionOrNull()?.message ?: "sin respuesta"}"
                 }
                 syncBusy = false
@@ -355,6 +364,15 @@ private fun MainScreenContent(
 
         LaunchedEffect(Unit) {
             if (autoSync && LibrarySync.urlFor(serverHost) != null) syncDown(manual = false)
+        }
+
+        // Share which links work: upload shortly after a result changes. Only once this device has
+        // received the server's list at least once, so a fresh install never overwrites it.
+        LaunchedEffect(resultsTick) {
+            if (resultsTick > 0 && autoSync && lastRemoteHash.isNotBlank() && LibrarySync.urlFor(serverHost) != null) {
+                kotlinx.coroutines.delay(3000)
+                syncUp(quiet = true)
+            }
         }
 
         val launchLink by LaunchLinks.pending.collectAsState()
@@ -386,7 +404,7 @@ private fun MainScreenContent(
                 onImport = { items, replace ->
                     val favs = library.filter { it.isFavorite }.map { it.id }.toSet()
                     val known = (library + recents).associateBy { it.id }
-                    val merged = items.map { it.copy(isFavorite = it.isFavorite || it.id in favs, verified = known[it.id]?.verified == true, failures = known[it.id]?.failures ?: 0) }
+                    val merged = items.map { mergeFlags(it, known[it.id]).copy(isFavorite = it.isFavorite || it.id in favs) }
                     saveLibrary(if (replace) merged else (library + merged.filter { n -> library.none { it.id == n.id } }))
                     tab = 0; groupFilter = null; query = ""
                     showImport = false

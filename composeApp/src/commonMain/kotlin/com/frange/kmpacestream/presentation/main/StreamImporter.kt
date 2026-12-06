@@ -52,7 +52,9 @@ object StreamImporter {
             name = str(NAME_KEYS)?.trim() ?: id,
             group = str(GROUP_KEYS)?.trim().orEmpty(),
             logo = str(LOGO_KEYS)?.trim().orEmpty(),
-            isFavorite = (obj["favorite"] as? JsonPrimitive)?.contentOrNull == "true"
+            isFavorite = (obj["favorite"] as? JsonPrimitive)?.contentOrNull == "true",
+            verified = (obj["verified"] as? JsonPrimitive)?.contentOrNull == "true",
+            failures = (obj["failures"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         )
     }
 
