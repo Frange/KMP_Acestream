@@ -2,6 +2,16 @@ name: Build apps
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Etiqueta de la release (ej. v0.1.0). Vacío = solo compilar, sin release"
+        required: false
+        default: ""
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
 
 jobs:
   desktop:
@@ -28,11 +38,19 @@ jobs:
         shell: bash
         run: ./gradlew :composeApp:createDistributable --no-daemon
 
-      - name: Upload app
-        uses: actions/upload-artifact@v4
+      - name: Zip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "dist/main/app/KMP Acestream" -DestinationPath "KMP-Acestream-windows.zip"
+
+      - name: Zip (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/main/app/KMP Acestream.app" KMP-Acestream-macos.zip
+
+      - uses: actions/upload-artifact@v4
         with:
           name: KMP-Acestream-${{ matrix.name }}
-          path: dist/main/app/
+          path: KMP-Acestream-${{ matrix.name }}.zip
           if-no-files-found: error
 
   android:
@@ -50,9 +68,30 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :composeApp:assembleDebug --no-daemon
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Rename APK
+        run: cp composeApp/build/outputs/apk/debug/*.apk KMP-Acestream-android.apk
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: KMP-Acestream-android-apk
-          path: composeApp/build/outputs/apk/debug/*.apk
+          name: KMP-Acestream-android
+          path: KMP-Acestream-android.apk
           if-no-files-found: error
+
+  release:
+    needs: [desktop, android]
+    if: github.ref_type == 'tag' || inputs.version != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
+        run: |
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$TAG" --generate-notes \
+            || gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY" --clobber
