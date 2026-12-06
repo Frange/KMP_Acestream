@@ -20,6 +20,23 @@ object StreamFavoritesManager {
     fun loadRecents(): List<StreamItem> = load(recentsFile).distinctBy { it.id }.take(30)
     fun saveRecents(items: List<StreamItem>) = save(recentsFile, items.distinctBy { it.id }.take(30))
 
+    private val groupsFile get() = File(appDir, "groups.json")
+
+    /** User-created group names (kept even while empty). */
+    fun loadGroups(): List<String> = try {
+        if (groupsFile.exists()) json.decodeFromString(ListSerializer(kotlinx.serialization.serializer<String>()), groupsFile.readText())
+        else emptyList()
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    fun saveGroups(groups: List<String>) {
+        try {
+            groupsFile.writeText(json.encodeToString(ListSerializer(kotlinx.serialization.serializer<String>()), groups.distinct()))
+        } catch (_: Exception) {
+        }
+    }
+
     private fun load(file: File): List<StreamItem> = try {
         if (file.exists()) json.decodeFromString(ListSerializer(StreamItem.serializer()), file.readText())
         else emptyList()

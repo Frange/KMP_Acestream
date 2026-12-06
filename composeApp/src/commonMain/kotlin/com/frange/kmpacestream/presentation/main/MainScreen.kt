@@ -2,7 +2,9 @@ package com.frange.kmpacestream.presentation.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -14,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,9 +57,13 @@ private fun getInitialStreamList(): List<StreamItem> {
     }
 }
 
+private val HASH_40 = Regex("(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
+
+/** Extracts the content id from `acestream://<id>`, `acestream:?content_id=<id>` or a bare id. */
 internal fun cleanContentId(rawId: String): String {
     val t = rawId.trim()
-    return if (t.startsWith("acestream://", ignoreCase = true)) t.substring("acestream://".length) else t
+    HASH_40.find(t)?.let { return it.value.lowercase() }
+    return t.removePrefix("acestream://").removePrefix("ACESTREAM://").substringBefore("?").substringBefore("/").trim()
 }
 
 /** Round avatar with the channel initials, colored from its group/name. */
@@ -92,6 +101,12 @@ fun MainScreen(
         var showImport by remember { mutableStateOf(false) }
         var toEdit by remember { mutableStateOf<StreamItem?>(null) }
         var editName by remember { mutableStateOf("") }
+        var editId by remember { mutableStateOf("") }
+        var editGroup by remember { mutableStateOf("") }
+        var extraGroups by remember { mutableStateOf(StreamFavoritesManager.loadGroups()) }
+        var showGroups by remember { mutableStateOf(false) }
+        val clipboard = LocalClipboardManager.current
+        fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
         fun saveLibrary(list: List<StreamItem>) {
             library = list.distinctBy { it.id }
@@ -101,6 +116,43 @@ fun MainScreen(
         fun saveRecents(list: List<StreamItem>) {
             recents = list.distinctBy { it.id }.take(30)
             StreamFavoritesManager.saveRecents(recents)
+        }
+
+        val allGroups = (extraGroups + library.map { it.group }.filter { it.isNotBlank() })
+            .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+
+        fun saveExtraGroups(list: List<String>) {
+            extraGroups = list.distinct()
+            StreamFavoritesManager.saveGroups(extraGroups)
+        }
+
+        fun createGroup(name: String) {
+            val n = name.trim()
+            if (n.isNotBlank() && allGroups.none { it.equals(n, true) }) saveExtraGroups(extraGroups + n)
+        }
+
+        fun renameGroup(old: String, new: String) {
+            val n = new.trim()
+            if (n.isBlank() || n == old) return
+            fun ren(l: List<StreamItem>) = l.map { if (it.group == old) it.copy(group = n) else it }
+            saveLibrary(ren(library))
+            saveRecents(ren(recents))
+            saveExtraGroups(extraGroups.map { if (it == old) n else it }.distinct())
+            if (groupFilter == old) groupFilter = n
+        }
+
+        fun deleteGroup(name: String) {
+            fun clear(l: List<StreamItem>) = l.map { if (it.group == name) it.copy(group = "") else it }
+            saveLibrary(clear(library))
+            saveRecents(clear(recents))
+            saveExtraGroups(extraGroups - name)
+            if (groupFilter == name) groupFilter = null
+        }
+
+        fun assignGroup(id: String, group: String) {
+            fun set(l: List<StreamItem>) = l.map { if (it.id == id) it.copy(group = group) else it }
+            saveLibrary(set(library))
+            saveRecents(set(recents))
         }
 
         fun play(id: String, name: String? = null) {
@@ -149,6 +201,8 @@ fun MainScreen(
                 Sidebar(
                     library = library,
                     recents = recents,
+                    allGroups = allGroups,
+                    onManageGroups = { showGroups = true },
                     currentId = currentId.takeIf { uiState is MainUiState.Playing || uiState is MainUiState.Loading },
                     quickInput = quickInput,
                     onQuickInput = { quickInput = it },
@@ -158,7 +212,8 @@ fun MainScreen(
                     onPlay = { play(it.id, it.name); quickInput = "" },
                     onPlayQuick = { play(quickInput) },
                     onToggleFavorite = ::toggleFavorite,
-                    onEdit = { toEdit = it; editName = it.name },
+                    onEdit = { toEdit = it; editName = it.name; editId = it.id; editGroup = it.group },
+                    onCopy = { copy(it.id) },
                     onDelete = { item ->
                         if (tab == 2) saveRecents(recents.filter { it.id != item.id })
                         else saveLibrary(library.filter { it.id != item.id })
@@ -192,6 +247,27 @@ fun MainScreen(
                 }
 
                 if (uiState is MainUiState.Playing) {
+                    val now = library.find { it.id == currentId } ?: recents.find { it.id == currentId }
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(now?.name ?: "Reproduciendo", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        SelectionContainer(Modifier.weight(1f)) {
+                            Text(currentId, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(
+                            Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))
+                                .clickable { copy(currentId) }.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AppIcons.Copy(MaterialTheme.colorScheme.onSurface, 13.dp)
+                            Text("Copiar ID", fontSize = 12.sp)
+                        }
+                    }
                     LiveBar(
                         timeshift = timeshift,
                         stats = stats,
@@ -203,15 +279,59 @@ fun MainScreen(
             }
         }
 
+        if (showGroups) {
+            GroupsDialog(
+                groups = allGroups,
+                library = library,
+                initialSelected = groupFilter,
+                onCreate = ::createGroup,
+                onRename = ::renameGroup,
+                onDelete = ::deleteGroup,
+                onAssign = ::assignGroup,
+                onDismiss = { showGroups = false }
+            )
+        }
+
         toEdit?.let { target ->
+            val newId = cleanContentId(editId).trim().lowercase()
+            val idValid = Regex("[0-9a-f]{40}").matches(newId)
             AlertDialog(
                 onDismissRequest = { toEdit = null },
-                title = { Text("Renombrar canal") },
-                text = { OutlinedTextField(editName, { editName = it }, singleLine = true, label = { Text("Nombre") }) },
+                title = { Text("Editar canal") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(editName, { editName = it }, singleLine = true, label = { Text("Nombre") },
+                            modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            editId, { editId = it }, singleLine = true, label = { Text("ID (40 caracteres) o acestream://") },
+                            isError = !idValid, modifier = Modifier.fillMaxWidth(),
+                            supportingText = { if (!idValid) Text("El ID debe tener 40 caracteres hexadecimales") },
+                            trailingIcon = {
+                                Box(Modifier.clickable { copy(newId.ifEmpty { editId }) }.padding(8.dp)) {
+                                    AppIcons.Copy(MaterialTheme.colorScheme.onSurfaceVariant, 16.dp)
+                                }
+                            }
+                        )
+                        OutlinedTextField(editGroup, { editGroup = it }, singleLine = true, label = { Text("Grupo (vacío = sin grupo)") },
+                            modifier = Modifier.fillMaxWidth())
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            GroupChip("Sin grupo", editGroup.isBlank()) { editGroup = "" }
+                            allGroups.forEach { g -> GroupChip(g, editGroup == g) { editGroup = g } }
+                        }
+                    }
+                },
                 confirmButton = {
-                    Button(onClick = {
-                        saveLibrary(library.map { if (it.id == target.id) it.copy(name = editName) else it })
-                        saveRecents(recents.map { if (it.id == target.id) it.copy(name = editName) else it })
+                    Button(enabled = idValid, onClick = {
+                        fun upd(l: List<StreamItem>) = l.map {
+                            if (it.id == target.id) it.copy(id = newId, name = editName.ifBlank { newId }, group = editGroup.trim()) else it
+                        }
+                        saveLibrary(upd(library))
+                        saveRecents(upd(recents))
+                        createGroup(editGroup)
+                        if (currentId == target.id) currentId = newId
                         toEdit = null
                     }) { Text("Guardar") }
                 },
@@ -240,6 +360,8 @@ private fun EmptyPlayer() {
 private fun Sidebar(
     library: List<StreamItem>,
     recents: List<StreamItem>,
+    allGroups: List<String>,
+    onManageGroups: () -> Unit,
     currentId: String?,
     quickInput: String,
     onQuickInput: (String) -> Unit,
@@ -250,6 +372,7 @@ private fun Sidebar(
     onPlayQuick: () -> Unit,
     onToggleFavorite: (StreamItem) -> Unit,
     onEdit: (StreamItem) -> Unit,
+    onCopy: (StreamItem) -> Unit,
     onDelete: (StreamItem) -> Unit,
     onImport: () -> Unit
 ) {
@@ -258,7 +381,11 @@ private fun Sidebar(
         1 -> library.filter { it.isFavorite }
         else -> recents
     }
-    val groups = remember(base) { base.map { it.group }.filter { it.isNotBlank() }.distinct() }
+    val groups = when (tab) {
+        0 -> allGroups
+        1 -> base.map { it.group }.filter { it.isNotBlank() }.distinct()
+        else -> emptyList()
+    }
     val shown = base.filter { item ->
         (groupFilter == null || item.group == groupFilter) &&
                 (query.isBlank() || item.name.contains(query, true) || item.id.contains(query, true))
@@ -315,10 +442,11 @@ private fun Sidebar(
 
             SidebarField(query, onQuery, "Buscar canal…", Modifier.fillMaxWidth())
 
-            if (groups.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item { GroupChip("Todos", groupFilter == null) { onGroupFilter(null) } }
+            if (tab != 2) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (groups.isNotEmpty()) item { GroupChip("Todos", groupFilter == null) { onGroupFilter(null) } }
                     items(groups) { g -> GroupChip(g, groupFilter == g) { onGroupFilter(if (groupFilter == g) null else g) } }
+                    item { GroupChip("＋ Grupos", false, onClick = onManageGroups) }
                 }
             }
 
@@ -350,10 +478,16 @@ private fun Sidebar(
                                 Text(item.name, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                                     color = if (playing) Accent else MaterialTheme.colorScheme.onSurface)
                                 Text(
-                                    item.group.ifBlank { item.id.take(12) + "…" },
-                                    maxLines = 1, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    item.id,
+                                    maxLines = 1, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                if (item.group.isNotBlank()) Text(
+                                    item.group, maxLines = 1, fontSize = 10.sp,
+                                    color = Accent.copy(alpha = 0.8f)
                                 )
                             }
+                            IconTap({ onCopy(item) }) { AppIcons.Copy(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
                             IconTap({ onEdit(item) }) { AppIcons.Edit(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
                             IconTap({ onDelete(item) }) { AppIcons.Close(MaterialTheme.colorScheme.onSurfaceVariant, 13.dp) }
                             IconTap({ onToggleFavorite(item) }) {

@@ -117,4 +117,13 @@ object AppIcons {
         drawLine(color, Offset(w * 0.2f, h * 0.8f), Offset(w * 0.75f, h * 0.25f), w * 0.16f, StrokeCap.Round)
         drawLine(color, Offset(w * 0.15f, h * 0.88f), Offset(w * 0.45f, h * 0.88f), w * 0.07f, StrokeCap.Round)
     }
+
+    @Composable
+    fun Copy(color: Color, size: Dp = 16.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val st = Stroke(width = w * 0.09f)
+        drawRoundRect(color, Offset(w * 0.12f, h * 0.12f), Size(w * 0.5f, h * 0.55f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = st)
+        drawRoundRect(color, Offset(w * 0.38f, h * 0.33f), Size(w * 0.5f, h * 0.55f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = st)
+    }
 }

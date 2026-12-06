@@ -1,5 +1,7 @@
 package com.frange.kmpacestream
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
@@ -23,17 +25,14 @@ fun registerWindowsProtocol() {
     if (!os.contains("win")) return
 
     try {
-        val currentJarOrExe = File(
-            object {}::class.java.protectionDomain.codeSource.location.toURI()
-        ).absolutePath
-
-        println("LOG-REG: Ruta detectada para el registro: $currentJarOrExe")
-
-        val command = if (currentJarOrExe.endsWith(".exe")) {
-            "\"$currentJarOrExe\" \"%1\""
-        } else {
-            "javaw -jar \"$currentJarOrExe\" \"%1\""
+        // jpackage's launcher runs the JVM in-process, so the current process IS the app's .exe
+        val exe = ProcessHandle.current().info().command().orElse(null)
+        if (exe == null || exe.endsWith("java.exe", true) || exe.endsWith("javaw.exe", true)) {
+            println("LOG-REG: Ejecución fuera de la app empaquetada ($exe): no se registra acestream://")
+            return
         }
+        println("LOG-REG: Ruta detectada para el registro: $exe")
+        val command = "\"$exe\" \"%1\""
 
         println("LOG-REG: Comando de registro asociado: $command")
 
@@ -128,10 +127,20 @@ fun main(args: Array<String>) {
     println("=== LOG DE INICIO DE APLICACIÓN ===")
     println("Argumentos de inicio recibidos (args): ${args.contentToString()}")
 
+    val launchLink = args.firstOrNull { it.startsWith("acestream:", ignoreCase = true) }
+
+    // Only one app instance: forward a clicked link to the running one and quit.
+    if (!SingleInstance.becomePrimary()) {
+        if (SingleInstance.forwardToPrimary(launchLink)) {
+            println("LOG-URI: Ya hay una instancia abierta; enlace reenviado.")
+            kotlin.system.exitProcess(0)
+        }
+    }
+
     registerWindowsProtocol()
     startAceStreamEngine()
 
-    var pendingUri: String? = args.firstOrNull { it.startsWith("acestream://", ignoreCase = true) }
+    var pendingUri: String? = launchLink
     if (pendingUri != null) {
         println("LOG-URI: ¡Enlace capturado por argumentos de inicio! -> $pendingUri")
     }
@@ -166,14 +175,25 @@ fun main(args: Array<String>) {
         }
 
 
+        val windowState = rememberWindowState(
+            width = 1440.dp,
+            height = 860.dp,
+            position = androidx.compose.ui.window.WindowPosition(androidx.compose.ui.Alignment.Center)
+        )
+
         Window(
             onCloseRequest = ::exitApplication,
-            state = rememberWindowState()
+            state = windowState,
+            title = "KMP Acestream"
         ) {
-            val windowState = rememberWindowState(
-                width = 1100.dp,
-                height = 700.dp
-            )
+            val focusTick by SingleInstance.focusRequests.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(focusTick) {
+                if (focusTick > 0) {
+                    window.isMinimized = false
+                    window.toFront()
+                    window.requestFocus()
+                }
+            }
 
             val isFullscreen = windowState.placement == WindowPlacement.Fullscreen
 

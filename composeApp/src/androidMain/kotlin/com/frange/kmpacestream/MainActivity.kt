@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.frange.kmpacestream.di.androidModule
 import com.frange.kmpacestream.di.appModule
+import com.frange.kmpacestream.presentation.main.LaunchLinks
 import com.frange.kmpacestream.presentation.main.MainViewModel
 import com.frange.kmpacestream.shared.di.sharedModule
 import org.koin.android.ext.android.inject
@@ -43,15 +44,9 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         val data: Uri? = intent?.data
         if (data != null) {
-            val urlString = data.toString()
-            val cleanId = if (urlString.startsWith("acestream://", ignoreCase = true)) {
-                urlString.removePrefix("acestream://").removePrefix("ACESTREAM://").substringBefore("?").substringBefore("/").trim()
-            } else {
-                urlString.trim()
-            }
-            if (cleanId.isNotBlank()) {
-                viewModel.playContent(cleanId)
-            }
+            // MainScreen resolves the id, starts playback and records it in Recents
+            LaunchLinks.pending.value = data.toString()
+            intent.data = null
         }
     }
 }
