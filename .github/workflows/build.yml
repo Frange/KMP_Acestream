@@ -1,0 +1,58 @@
+name: Build apps
+
+on:
+  workflow_dispatch:
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+          - os: macos-latest
+            name: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build app folder
+        shell: bash
+        run: ./gradlew :composeApp:createDistributable --no-daemon
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: KMP-Acestream-${{ matrix.name }}
+          path: dist/main/app/
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: ./gradlew :composeApp:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KMP-Acestream-android-apk
+          path: composeApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
