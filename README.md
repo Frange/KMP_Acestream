@@ -1,67 +1,76 @@
 # KMP Acestream
 
-Reproductor de enlaces Ace Stream hecho con Kotlin Multiplatform y Compose Multiplatform para **Android, macOS y Windows**.
+A cross-platform player for Ace Stream content, built with Kotlin Multiplatform and Compose Multiplatform. It runs on **Android**, **macOS** and **Windows**.
 
-## Qué hace
+Playback is powered by the open-source [Outpace engine](https://github.com/outpace-stream/outpace-engine), which is bundled with the app and started locally on demand. No separate Ace Stream installation is required.
 
-- Reproduce canales a partir de un ID Ace Stream (40 caracteres hexadecimales) o de un enlace `acestream://`.
-- Barra de directo con historial: retroceder, avanzar ±10 s y volver al directo.
-- Importa canales desde JSON, M3U o texto con enlaces (pegando o desde el portapapeles).
-- Grupos de canales: crear, renombrar, borrar, añadir y quitar canales. Favoritos y recientes.
-- Volumen hasta el 150 %, pantalla completa, reproductor VLC en escritorio.
-- Los enlaces `acestream://` abren la app en Android, macOS y Windows.
+## Features
 
-## Motor: Outpace
+- Play content from a 40-character content ID or an `acestream://` link.
+- Live timeline with rewind, ±10 s skip and a one-click return to the live edge.
+- Import channel lists from JSON, M3U or plain text with links (paste or clipboard).
+- Channel groups: create, rename, delete, reorder, and assign channels. Favorites and recent channels.
+- Volume up to 150 %, full-screen playback.
+- `acestream://` links open the app on Android, macOS and Windows.
 
-La app no usa el motor oficial de Ace Stream. Incluye **Outpace engine v1.5.1**, un motor de código abierto compatible con un subconjunto de la API de Ace Stream, que se arranca en local (`127.0.0.1:6878`) al abrir la app.
+## Downloads
 
-- Proyecto: https://github.com/outpace-stream/outpace-engine
-- Licencia: **GNU AGPL-3.0**. El texto completo está en [composeApp/src/desktopMain/resources/LICENSE-outpace-AGPL-3.0](composeApp/src/desktopMain/resources/LICENSE-outpace-AGPL-3.0).
-- Los binarios se distribuyen sin modificar, como un programa independiente que la app ejecuta como proceso aparte:
-  - macOS (`macos-x64`, `macos-arm64`) y Windows (`windows-x64`): carpeta `composeApp/src/desktopMain/resources/`.
-  - Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`): `composeApp/src/androidMain/jniLibs/*/liboutpace.so`.
-- Para obtener el código fuente del motor, visita el repositorio del proyecto indicado arriba y descarga la versión v1.5.1.
+Prebuilt packages are published on the [Releases](https://github.com/Frange/KMP_Acestream/releases) page:
 
-Este proyecto **no está afiliado ni respaldado** por Outpace ni por Ace Stream. Los nombres pertenecen a sus respectivos propietarios.
+| Platform | File |
+|---|---|
+| Windows | `KMP-Acestream-windows.zip` (extract and run `KMP Acestream.exe`) |
+| macOS | `KMP-Acestream-macos.zip` (contains `KMP Acestream.app`) |
+| Android | `KMP-Acestream-android.apk` |
 
-## Otras librerías
+The builds are not code-signed. On macOS you may need to run `xattr -cr "KMP Acestream.app"` before the first launch; on Windows, SmartScreen will ask for confirmation.
 
-| Componente | Uso | Licencia |
+On macOS and Windows, [VLC](https://www.videolan.org/) (64-bit) must be installed, as it is used for video decoding.
+
+## Building from source
+
+Requirements: **JDK 21** (Gradle fails on newer JDKs such as 26).
+
+| Platform | Command | Output |
 |---|---|---|
-| [VLC / libVLC](https://www.videolan.org/) | Reproducción de vídeo en escritorio (hay que tener VLC instalado) | LGPL-2.1+ / GPL-2.0+ |
-| [vlcj](https://github.com/caprica/vlcj) 4.8.2 | Enlace Java con libVLC | GPL-3.0 |
-| [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) | Interfaz | Apache-2.0 |
-
-Si vas a redistribuir la app, revisa las condiciones de estas licencias, en especial la de vlcj y las de AGPL-3.0 para Outpace.
-
-## Aviso de uso
-
-La app es solo un reproductor: no incluye ni aloja canales ni contenido. Cada usuario es responsable de los enlaces que reproduce y de que tiene derecho a verlos.
-
-## Compilar
-
-Necesitas **JDK 21** (con JDK 26 Gradle falla). Cada sistema tiene su script:
-
-| Sistema | Comando | Resultado |
-|---|---|---|
-| macOS | `./scripts/build-mac.sh` (añade `run` para abrirla) | `dist/main/app/KMP Acestream.app` |
-| Windows | `scripts\build-windows.bat` (añade `run` para abrirla) | `dist\main\app\KMP Acestream\KMP Acestream.exe` |
+| macOS | `./scripts/build-mac.sh` | `dist/main/app/KMP Acestream.app` |
+| Windows | `scripts\build-windows.bat` | `dist\main\app\KMP Acestream\KMP Acestream.exe` |
 | Android | `./gradlew :composeApp:assembleDebug` | `composeApp/build/outputs/apk/debug/` |
 
-En macOS y Windows también hace falta tener **VLC de 64 bits** instalado.
+Pass `run` to the macOS and Windows scripts to launch the app after building.
 
-### Releases automáticas
+### Releases
 
-El workflow [.github/workflows/build.yml](.github/workflows/build.yml) compila las tres versiones en GitHub Actions. Al subir un tag que empiece por `v` (por ejemplo `v0.1.0`), o al lanzarlo a mano desde la pestaña Actions indicando una versión, publica en Releases:
+The GitHub Actions workflow in [`.github/workflows/build.yml`](.github/workflows/build.yml) builds all three platforms. Pushing a tag that starts with `v` (for example `v0.1.0`), or running the workflow manually with a version, publishes the packages to Releases.
 
-- `KMP-Acestream-windows.zip`
-- `KMP-Acestream-macos.zip`
-- `KMP-Acestream-android.apk`
+## Project layout
 
-Las apps no están firmadas. En macOS puede hacer falta `xattr -cr "KMP Acestream.app"`; en Windows, SmartScreen pedirá confirmación.
+- `composeApp/` – UI and platform code (`commonMain`, `androidMain`, `desktopMain`).
+- `shared/` – engine API client and repository.
+- `scripts/` – build scripts for macOS and Windows.
 
-## Estructura
+## Third-party software and licenses
 
-- `composeApp/`: interfaz y código de cada plataforma (`commonMain`, `androidMain`, `desktopMain`).
-- `shared/`: cliente de la API del motor y repositorio.
-- `scripts/`: scripts de compilación para macOS y Windows.
+### Outpace engine
+
+The app bundles unmodified binaries of **Outpace engine v1.5.1**, which implements a subset of the Ace Stream HTTP API. It is started as a separate local process listening on `127.0.0.1:6878`.
+
+- Source code: <https://github.com/outpace-stream/outpace-engine>
+- License: **GNU Affero General Public License v3.0** (full text in [`composeApp/src/desktopMain/resources/LICENSE-outpace-AGPL-3.0`](composeApp/src/desktopMain/resources/LICENSE-outpace-AGPL-3.0))
+- Bundled binaries:
+  - macOS and Windows: `composeApp/src/desktopMain/resources/`
+  - Android: `composeApp/src/androidMain/jniLibs/<abi>/liboutpace.so`
+
+### Other components
+
+| Component | Purpose | License |
+|---|---|---|
+| [VLC / libVLC](https://www.videolan.org/) | Desktop video decoding | LGPL-2.1+ / GPL-2.0+ |
+| [vlcj](https://github.com/caprica/vlcj) | Java bindings for libVLC | GPL-3.0 |
+| [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) | UI toolkit | Apache-2.0 |
+
+Review these licenses before redistributing the application.
+
+## Disclaimer
+
+This project is not affiliated with or endorsed by Outpace or Ace Stream; all trademarks belong to their respective owners. The application is a player only: it does not host, index or distribute any content, and users are responsible for the content they choose to play.
