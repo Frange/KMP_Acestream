@@ -79,8 +79,8 @@ android {
         applicationId = "com.frange.kmpacestream"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 9
+        versionName = "0.9.0"
     }
 
     packaging {
@@ -121,6 +121,7 @@ composeExtension.desktop {
             modules("jdk.unsupported")
 
             packageName = "KMP Acestream"
+            // Installer metadata only: macOS requires a major version above zero. The app version is AppInfo.VERSION.
             packageVersion = "1.0.0"
 
             outputBaseDir.set(project.layout.buildDirectory.dir("../../dist"))

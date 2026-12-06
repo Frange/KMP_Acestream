@@ -154,6 +154,7 @@ private fun MainScreenContent(
         var showSettings by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         var update by remember { mutableStateOf<UpdateInfo?>(null) }
+        var updateDialogOpen by remember { mutableStateOf(true) }
         var startedAt by remember { mutableLongStateOf(0L) }
         var everRendered by remember { mutableStateOf(false) }
         var attempt by remember { mutableIntStateOf(0) }
@@ -546,6 +547,30 @@ private fun MainScreenContent(
                     }
                 }
             }
+        }
+
+        update?.takeIf { updateDialogOpen }?.let { u ->
+            AlertDialog(
+                onDismissRequest = { updateDialogOpen = false },
+                title = { Text("Nueva versión disponible") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Hay una versión nueva de la app: ${u.version} (tienes ${AppInfo.VERSION}). ¿Quieres descargarla?")
+                        if (u.notes.isNotBlank()) Text(
+                            u.notes, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 8
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { uriHandler.openUri(u.downloadUrl ?: u.pageUrl); updateDialogOpen = false }) { Text("Descargar") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { ignoredUpdate = u.version; update = null }) { Text("Omitir esta versión") }
+                        TextButton(onClick = { updateDialogOpen = false }) { Text("Más tarde") }
+                    }
+                }
+            )
         }
 
         if (showExport) {
