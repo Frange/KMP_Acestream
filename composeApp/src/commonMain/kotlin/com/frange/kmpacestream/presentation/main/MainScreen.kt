@@ -157,6 +157,8 @@ private fun MainScreenContent(
         var editGroup by remember { mutableStateOf("") }
         var extraGroups by remember { mutableStateOf(StreamFavoritesManager.loadGroups()) }
         var showGroups by remember { mutableStateOf(false) }
+        // Groups created in the manager that have no channels yet; they only live while the manager is open
+        var draftGroups by remember { mutableStateOf(listOf<String>()) }
         var showExport by remember { mutableStateOf(false) }
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
@@ -171,6 +173,12 @@ private fun MainScreenContent(
         fun saveLibrary(list: List<StreamItem>) {
             library = list.distinctBy { it.id }
             StreamFavoritesManager.saveFavorites(library)
+            // A group with no channels is removed automatically
+            val used = extraGroups.filter { g -> library.any { it.group == g } }
+            if (used.size != extraGroups.size) {
+                extraGroups = used
+                StreamFavoritesManager.saveGroups(used)
+            }
         }
 
         fun saveRecents(list: List<StreamItem>) {
@@ -180,6 +188,7 @@ private fun MainScreenContent(
 
         val allGroups = (extraGroups + library.map { it.group }.filter { it.isNotBlank() })
             .distinctBy { it.lowercase() }
+            .filter { g -> library.any { it.group == g } }
 
         fun saveExtraGroups(list: List<String>) {
             extraGroups = list.distinct()
@@ -223,12 +232,15 @@ private fun MainScreenContent(
 
         fun createGroup(name: String) {
             val n = name.trim()
-            if (n.isNotBlank() && allGroups.none { it.equals(n, true) }) saveExtraGroups(extraGroups + n)
+            if (n.isNotBlank() && allGroups.none { it.equals(n, true) } && draftGroups.none { it.equals(n, true) }) {
+                draftGroups = draftGroups + n
+            }
         }
 
         fun renameGroup(old: String, new: String) {
             val n = new.trim()
             if (n.isBlank() || n == old) return
+            draftGroups = draftGroups.map { if (it == old) n else it }
             fun ren(l: List<StreamItem>) = l.map { if (it.group == old) it.copy(group = n) else it }
             saveLibrary(ren(library))
             saveRecents(ren(recents))
@@ -241,6 +253,7 @@ private fun MainScreenContent(
             saveLibrary(clear(library))
             saveRecents(clear(recents))
             saveExtraGroups(extraGroups - name)
+            draftGroups = draftGroups - name
             if (groupFilter == name) groupFilter = null
         }
 
@@ -499,7 +512,7 @@ private fun MainScreenContent(
 
         if (showGroups) {
             GroupsDialog(
-                groups = allGroups,
+                groups = allGroups + draftGroups.filter { d -> allGroups.none { it.equals(d, true) } },
                 library = library,
                 initialSelected = groupFilter,
                 onCreate = ::createGroup,
@@ -507,7 +520,7 @@ private fun MainScreenContent(
                 onDelete = ::deleteGroup,
                 onAssign = ::assignGroup,
                 onMove = ::moveGroup,
-                onDismiss = { showGroups = false }
+                onDismiss = { showGroups = false; draftGroups = emptyList() }
             )
         }
 
@@ -549,7 +562,6 @@ private fun MainScreenContent(
                         }
                         saveLibrary(upd(library))
                         saveRecents(upd(recents))
-                        createGroup(editGroup)
                         if (currentId == target.id) currentId = newId
                         toEdit = null
                     }) { Text("Guardar") }
