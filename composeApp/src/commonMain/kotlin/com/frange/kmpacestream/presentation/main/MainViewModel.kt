@@ -3,11 +3,24 @@ package com.frange.kmpacestream.presentation.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.frange.kmpacestream.shared.domain.core.Result
+import com.frange.kmpacestream.shared.domain.model.AceStreamStats
 import com.frange.kmpacestream.shared.domain.repository.AceStreamRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import java.net.URL
 
 class MainViewModel(
     private val aceStreamRepository: AceStreamRepository
@@ -16,19 +29,157 @@ class MainViewModel(
     private val _uiState = MutableStateFlow<MainUiState>(MainUiState.Idle)
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    private val _stats = MutableStateFlow(AceStreamStats())
+    val stats: StateFlow<AceStreamStats> = _stats.asStateFlow()
+
+    private val _timeshift = MutableStateFlow(TimeshiftUiState())
+    val timeshift: StateFlow<TimeshiftUiState> = _timeshift.asStateFlow()
+
+    private var client: TimeshiftClient? = null
+    private var pollJob: Job? = null
+    private var generation = 0L
+
+    // Replay bookkeeping: position = replayBaseMs + wall-clock elapsed since the replay started.
+    private var replayBaseMs = 0L
+    private var replayWallStart = 0L
+    private var replayEndMs = 0L
+
     fun playContent(contentId: String) {
         if (contentId.isBlank()) return
+        stopSession()
 
         viewModelScope.launch {
             _uiState.value = MainUiState.Loading
             when (val result = aceStreamRepository.getStreamUrl(contentId.trim())) {
                 is Result.Success -> {
-                    _uiState.value = MainUiState.Playing(result.data.playbackUrl)
+                    val info = result.data
+                    generation = 0
+                    client = info.commandUrl?.let { TimeshiftClient(it) }
+                    _timeshift.value = TimeshiftUiState(supported = client != null)
+                    _uiState.value = MainUiState.Playing(info.playbackUrl, info.statUrl, info.commandUrl)
+                    startPolling(info.statUrl)
                 }
-                is Result.Error -> {
-                    _uiState.value = MainUiState.Error(result.error)
-                }
+                is Result.Error -> _uiState.value = MainUiState.Error(result.error)
             }
         }
+    }
+
+    fun stopPlayback() {
+        stopSession()
+        _uiState.value = MainUiState.Idle
+    }
+
+    private fun stopSession() {
+        pollJob?.cancel()
+        pollJob = null
+        val old = client
+        client = null
+        if (old != null) viewModelScope.launch(Dispatchers.IO) { old.stop() }
+        _stats.value = AceStreamStats()
+        _timeshift.value = TimeshiftUiState()
+    }
+
+    /** Jump to an absolute position on the retained timeline (ms). */
+    fun seekTo(positionMs: Long) {
+        val c = client ?: return
+        val ts = _timeshift.value
+        if (ts.busy) return
+        if (positionMs >= ts.endMs - 3_000) {
+            goLive()
+            return
+        }
+        val target = positionMs.coerceIn(ts.startMs, ts.endMs)
+        viewModelScope.launch {
+            _timeshift.value = _timeshift.value.copy(busy = true, message = null)
+            val v = withContext(Dispatchers.IO) { c.seek(target, generation) }
+            if (v == null) {
+                _timeshift.value = _timeshift.value.copy(busy = false, message = "No se pudo retroceder a ese punto")
+                return@launch
+            }
+            generation = v.generation
+            replayBaseMs = v.snapshotStartMs ?: target
+            replayEndMs = v.snapshotEndMs ?: _timeshift.value.endMs
+            replayWallStart = nowMs()
+            _timeshift.value = _timeshift.value.copy(isLive = false, positionMs = replayBaseMs, busy = false)
+            val cur = _uiState.value as? MainUiState.Playing ?: return@launch
+            _uiState.value = cur.copy(streamUrl = v.playbackUrl)
+        }
+    }
+
+    fun skipBy(deltaMs: Long) {
+        val ts = _timeshift.value
+        if (!ts.canSeek) return
+        seekTo((if (ts.isLive) ts.endMs else ts.positionMs) + deltaMs)
+    }
+
+    fun goLive() {
+        val c = client ?: return
+        if (_timeshift.value.busy || _timeshift.value.isLive) return
+        viewModelScope.launch {
+            _timeshift.value = _timeshift.value.copy(busy = true, message = null)
+            val v = withContext(Dispatchers.IO) { c.live(generation) }
+            if (v == null) {
+                _timeshift.value = _timeshift.value.copy(busy = false, message = "No se pudo volver al directo")
+                return@launch
+            }
+            generation = v.generation
+            _timeshift.value = _timeshift.value.copy(isLive = true, busy = false, positionMs = _timeshift.value.endMs)
+            val cur = _uiState.value as? MainUiState.Playing ?: return@launch
+            _uiState.value = cur.copy(streamUrl = v.playbackUrl)
+        }
+    }
+
+    private fun startPolling(statUrl: String?) {
+        pollJob?.cancel()
+        pollJob = viewModelScope.launch {
+            while (isActive) {
+                if (statUrl != null) withContext(Dispatchers.IO) { pollStats(statUrl) }
+                client?.let { c -> withContext(Dispatchers.IO) { pollTimeshift(c) } }
+                delay(1000)
+            }
+        }
+    }
+
+    private fun pollStats(statUrl: String) {
+        try {
+            val conn = URL(statUrl).openConnection()
+            conn.connectTimeout = 1000
+            conn.readTimeout = 1000
+            val text = conn.getInputStream().bufferedReader().use { it.readText() }
+            val r = Json.parseToJsonElement(text).jsonObject["response"] as? JsonObject ?: return
+            fun num(k: String) = (r[k] as? JsonPrimitive)?.doubleOrNull ?: 0.0
+            _stats.value = AceStreamStats(
+                downloadSpeedKbps = num("speed_down").toInt(),
+                uploadSpeedKbps = num("speed_up").toInt(),
+                peersCount = (r["peers"] as? JsonPrimitive)?.intOrNull ?: 0,
+                isLive = _timeshift.value.isLive
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private suspend fun pollTimeshift(c: TimeshiftClient) {
+        val s = c.status() ?: return
+        val prev = _timeshift.value
+        val start = s.startMs ?: prev.startMs
+        val end = s.endMs ?: prev.endMs
+        if (prev.isLive) {
+            _timeshift.value = prev.copy(startMs = start, endMs = end, positionMs = end)
+        } else {
+            val pos = replayBaseMs + (nowMs() - replayWallStart)
+            if (pos >= replayEndMs - 500) {
+                _timeshift.value = prev.copy(startMs = start, endMs = end, positionMs = replayEndMs)
+                goLive()
+            } else {
+                _timeshift.value = prev.copy(startMs = start, endMs = end, positionMs = pos)
+            }
+        }
+    }
+
+    private fun nowMs(): Long = System.currentTimeMillis()
+
+    override fun onCleared() {
+        client?.let { c -> Thread { c.stop() }.start() }
+        super.onCleared()
     }
 }

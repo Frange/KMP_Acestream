@@ -1,108 +1,74 @@
 package com.frange.kmpacestream.presentation.main
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.frange.kmpacestream.presentation.components.AppIcons
 import com.frange.kmpacestream.presentation.components.VideoPlayer
 import com.frange.kmpacestream.shared.domain.core.toUiText
-import com.frange.kmpacestream.shared.domain.model.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
+import com.frange.kmpacestream.shared.domain.model.StreamItem
 import org.koin.compose.viewmodel.koinViewModel
-import java.io.File
-import java.net.URL
-import kotlin.time.Duration.Companion.milliseconds
 
-private val AndroidStudioDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF3574F0),
+private val Accent = Color(0xFF4C8DFF)
+private val Gold = Color(0xFFFFC53D)
+
+private val AppColors = darkColorScheme(
+    primary = Accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF1E3A8A),
-    onPrimaryContainer = Color(0xFF93C5FD),
-    surface = Color(0xFF25272B),
-    onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF1E1F22),
-    onSurfaceVariant = Color(0xFFA9ACB6),
-    outline = Color(0xFFFFFFFF),
-    background = Color(0xFF141414),
-    onBackground = Color(0xFFFFFFFF),
-    error = Color(0xFFCF6679)
+    primaryContainer = Color(0xFF1B2F5E),
+    onPrimaryContainer = Color(0xFFB6D0FF),
+    background = Color(0xFF0E1014),
+    onBackground = Color(0xFFECEEF3),
+    surface = Color(0xFF161920),
+    onSurface = Color(0xFFECEEF3),
+    surfaceVariant = Color(0xFF12141A),
+    onSurfaceVariant = Color(0xFF8E94A3),
+    outline = Color(0xFF2A2E38),
+    error = Color(0xFFFF6B7A)
 )
-
-object StreamFavoritesManager {
-    private val appDir: File
-        get() {
-            val userDir = System.getProperty("user.home") ?: "."
-            return File(userDir, ".kmpacestream").apply { mkdirs() }
-        }
-
-    private val favoritesFile: File get() = File(appDir, "favorites.json")
-    private val recentsFile: File get() = File(appDir, "recents.json")
-
-    fun loadFavorites(): List<StreamItem> {
-        return loadFromFile(favoritesFile).distinctBy { it.id }
-    }
-
-    fun saveFavorites(items: List<StreamItem>) {
-        saveToFile(favoritesFile, items.distinctBy { it.id })
-    }
-
-    fun loadRecents(): List<StreamItem> {
-        return loadFromFile(recentsFile).distinctBy { it.id }.take(30)
-    }
-
-    fun saveRecents(items: List<StreamItem>) {
-        saveToFile(recentsFile, items.distinctBy { it.id }.take(30))
-    }
-
-    private fun loadFromFile(file: File): List<StreamItem> {
-        return try {
-            if (file.exists()) {
-                val jsonString = file.readText()
-                Json.decodeFromString(ListSerializer(StreamItem.serializer()), jsonString)
-            } else {
-                emptyList()
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    private fun saveToFile(file: File, items: List<StreamItem>) {
-        try {
-            val jsonString = Json.encodeToString(ListSerializer(StreamItem.serializer()), items)
-            file.writeText(jsonString)
-        } catch (_: Exception) { }
-    }
-}
 
 private fun getInitialStreamList(): List<StreamItem> {
     val saved = StreamFavoritesManager.loadFavorites()
-    return if (saved.isNotEmpty()) {
-        saved
-    } else {
+    return saved.ifEmpty {
         listOf(
             StreamItem("118416583faa3fb4f03800173429b6b844b43a52", "Test funcional nisu", isFavorite = true),
             StreamItem("071b49a1c52d304cae6300e2776022eec7ebe6cd", "Canal de Prueba 2")
         )
     }
+}
+
+internal fun cleanContentId(rawId: String): String {
+    val t = rawId.trim()
+    return if (t.startsWith("acestream://", ignoreCase = true)) t.substring("acestream://".length) else t
+}
+
+/** Round avatar with the channel initials, colored from its group/name. */
+@Composable
+fun ChannelAvatar(item: StreamItem, size: Int = 40) {
+    val palette = listOf(0xFF4C8DFF, 0xFF8B5CF6, 0xFF14B8A6, 0xFFF97316, 0xFFEC4899, 0xFF22C55E, 0xFFEAB308, 0xFF06B6D4)
+    val seed = (item.group.ifBlank { item.name }).hashCode().let { if (it < 0) -it else it }
+    val color = Color(palette[seed % palette.size])
+    val initials = item.name.split(' ', '+').filter { it.isNotBlank() && it.first().isLetterOrDigit() }
+        .take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+    Box(
+        Modifier.size(size.dp).clip(CircleShape).background(color.copy(alpha = 0.22f)),
+        contentAlignment = Alignment.Center
+    ) { Text(initials, color = color, fontWeight = FontWeight.Bold, fontSize = (size * 0.36f).sp) }
 }
 
 @Composable
@@ -111,366 +77,113 @@ fun MainScreen(
     isFullscreen: Boolean = false,
     onToggleFullscreen: () -> Unit = {}
 ) {
-    MaterialTheme(colorScheme = AndroidStudioDarkColorScheme) {
+    MaterialTheme(colorScheme = AppColors) {
         val uiState by viewModel.uiState.collectAsState()
-        var contentIdInput by remember { mutableStateOf("") }
-        var selectedTab by remember { mutableIntStateOf(0) }
-        var showStatsOverlay by remember { mutableStateOf(true) }
-        var searchQuery by remember { mutableStateOf("") }
+        val timeshift by viewModel.timeshift.collectAsState()
+        val stats by viewModel.stats.collectAsState()
 
-        var savedBufferSeconds by remember { mutableIntStateOf(3) }
+        var library by remember { mutableStateOf(getInitialStreamList()) }
+        var recents by remember { mutableStateOf(StreamFavoritesManager.loadRecents()) }
+        var currentId by remember { mutableStateOf("") }
+        var quickInput by remember { mutableStateOf("") }
+        var tab by remember { mutableIntStateOf(0) }
+        var query by remember { mutableStateOf("") }
+        var groupFilter by remember { mutableStateOf<String?>(null) }
+        var showImport by remember { mutableStateOf(false) }
+        var toEdit by remember { mutableStateOf<StreamItem?>(null) }
+        var editName by remember { mutableStateOf("") }
 
-        var jsonStreams by remember { mutableStateOf(getInitialStreamList()) }
-        var recentStreams by remember { mutableStateOf(StreamFavoritesManager.loadRecents()) }
-        var liveStats by remember { mutableStateOf(AceStreamStats()) }
+        fun saveLibrary(list: List<StreamItem>) {
+            library = list.distinctBy { it.id }
+            StreamFavoritesManager.saveFavorites(library)
+        }
 
-        var channelToEdit by remember { mutableStateOf<StreamItem?>(null) }
-        var editedNameInput by remember { mutableStateOf("") }
+        fun saveRecents(list: List<StreamItem>) {
+            recents = list.distinctBy { it.id }.take(30)
+            StreamFavoritesManager.saveRecents(recents)
+        }
 
-        fun cleanContentId(rawId: String): String {
-            val trimmed = rawId.trim()
-            return if (trimmed.startsWith("acestream://", ignoreCase = true)) {
-                trimmed.removePrefix("acestream://").removePrefix("ACESTREAM://")
-            } else {
-                trimmed
+        fun play(id: String, name: String? = null) {
+            val clean = cleanContentId(id)
+            if (clean.isBlank()) return
+            currentId = clean
+            viewModel.playContent(clean)
+            val known = library.find { it.id == clean } ?: recents.find { it.id == clean }
+            val item = (known ?: StreamItem(clean, name ?: clean)).let { if (name != null) it.copy(name = name) else it }
+            saveRecents(listOf(item) + recents.filter { it.id != clean })
+        }
+
+        fun toggleFavorite(item: StreamItem) {
+            val now = !(library.find { it.id == item.id }?.isFavorite ?: item.isFavorite)
+            val inLib = library.any { it.id == item.id }
+            saveLibrary(if (inLib) library.map { if (it.id == item.id) it.copy(isFavorite = now) else it } else library + item.copy(isFavorite = now))
+            saveRecents(recents.map { if (it.id == item.id) it.copy(isFavorite = now) else it })
+        }
+
+        val launchLink by LaunchLinks.pending.collectAsState()
+        LaunchedEffect(launchLink) {
+            launchLink?.let {
+                quickInput = cleanContentId(it)
+                play(it)
+                LaunchLinks.pending.value = null
             }
         }
 
-        fun handlePlayContent(id: String, name: String? = null) {
-            val cleanId = cleanContentId(id)
-            if (cleanId.isBlank()) return
-
-            viewModel.playContent(cleanId)
-
-            val existing = jsonStreams.find { it.id == cleanId } ?: recentStreams.find { it.id == cleanId }
-            val streamName = name ?: existing?.name ?: cleanId
-
-            val isFav = existing?.isFavorite ?: false
-            val newItem = StreamItem(id = cleanId, name = streamName, isFavorite = isFav)
-
-            recentStreams = listOf(newItem) + recentStreams.filter { it.id != cleanId }
-            if (recentStreams.size > 30) {
-                recentStreams = recentStreams.take(30)
-            }
-            StreamFavoritesManager.saveRecents(recentStreams)
-
-            if (isFav && jsonStreams.none { it.id == cleanId }) {
-                jsonStreams = (listOf(newItem) + jsonStreams).distinctBy { it.id }
-                StreamFavoritesManager.saveFavorites(jsonStreams)
-            }
-        }
-
-        LaunchedEffect(uiState) {
-            val playingState = uiState as? MainUiState.Playing
-            if (playingState != null && playingState.streamUrl.isNotBlank()) {
-                val statUrl = playingState.streamUrl.replace("/ace/r/", "/ace/stat/")
-
-                while (true) {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            val connection = URL(statUrl).openConnection()
-                            connection.connectTimeout = 1000
-                            connection.readTimeout = 1000
-                            val jsonStr = connection.getInputStream().bufferedReader().use { it.readText() }
-
-                            fun extractInt(key: String): Int {
-                                val regex = "\"$key\":\\s*(-?\\d+)".toRegex()
-                                return regex.find(jsonStr)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                            }
-
-                            val dl = extractInt("speed_down")
-                            val ul = extractInt("speed_up")
-                            val peers = extractInt("peers")
-                            val progress = extractInt("progress")
-                            val bufferPieces = extractInt("buffer_pieces")
-                            val calculatedBuffer = if (progress > 0) progress else if (bufferPieces > 0) (bufferPieces * 100) / 15 else 0
-                            val isLive = extractInt("is_live") != 0
-
-                            withContext(Dispatchers.Main) {
-                                liveStats = AceStreamStats(
-                                    downloadSpeedKbps = dl,
-                                    uploadSpeedKbps = ul,
-                                    peersCount = peers,
-                                    bufferPercentage = calculatedBuffer.coerceIn(0, 100),
-                                    isLive = isLive
-                                )
-                            }
-                        }
-                    } catch (_: Exception) { }
-                    delay(1000.milliseconds)
+        if (showImport) {
+            ImportScreen(
+                existingCount = library.size,
+                onBack = { showImport = false },
+                onImport = { items, replace ->
+                    val favs = library.filter { it.isFavorite }.map { it.id }.toSet()
+                    val merged = items.map { it.copy(isFavorite = it.id in favs) }
+                    saveLibrary(if (replace) merged else (library + merged.filter { n -> library.none { it.id == n.id } }))
+                    tab = 0; groupFilter = null; query = ""
+                    showImport = false
                 }
-            }
+            )
+            return@MaterialTheme
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
+        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             if (!isFullscreen) {
-                Surface(
-                    modifier = Modifier
-                        .width(340.dp)
-                        .fillMaxHeight(),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
-                            border = BorderStroke(0.3.dp, Color.White.copy(alpha = 0.2f)),
-                            tonalElevation = 6.dp
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    text = "Reproducir Stream",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    OutlinedTextField(
-                                        value = contentIdInput,
-                                        onValueChange = { contentIdInput = it },
-                                        label = { Text("Content ID", color = Color.White, fontSize = 12.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                        textStyle = TextStyle(fontSize = 13.sp, color = Color.White),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = Color.White,
-                                            unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
-                                            focusedLabelColor = Color.White,
-                                            unfocusedLabelColor = Color.White.copy(alpha = 0.5f)
-                                        ),
-                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
-                                    )
-
-                                    Button(
-                                        onClick = { handlePlayContent(contentIdInput) },
-                                        enabled = contentIdInput.isNotBlank(),
-                                        modifier = Modifier.defaultMinSize(minWidth = 70.dp)
-                                    ) {
-                                        Text("Ver")
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(horizontal = 12.dp)
-                        ) {
-                            TabRow(
-                                selectedTabIndex = selectedTab,
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Favoritos") })
-                                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Recientes") })
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = { Text("Filtrar canales...", fontSize = 13.sp) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                textStyle = TextStyle(fontSize = 13.sp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.White,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                                    focusedLabelColor = Color.White,
-                                    unfocusedLabelColor = Color.White.copy(alpha = 0.2f)
-                                ),
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            val rawList = when (selectedTab) {
-                                0 -> jsonStreams.filter { it.isFavorite }
-                                else -> recentStreams
-                            }
-
-                            val currentList = if (searchQuery.isBlank()) {
-                                rawList
-                            } else {
-                                rawList.filter {
-                                    it.name.contains(searchQuery, ignoreCase = true) ||
-                                            it.id.contains(searchQuery, ignoreCase = true)
-                                }
-                            }
-
-                            LazyColumn(modifier = Modifier.weight(1f)) {
-                                items(
-                                    items = currentList,
-                                    key = { it.id }
-                                ) { item ->
-                                    val isPlayingThis = (uiState is MainUiState.Playing) && (contentIdInput == item.id)
-                                    val cleanIdDisplay = cleanContentId(item.id)
-
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                contentIdInput = item.id
-                                                handlePlayContent(item.id, item.name)
-                                            },
-                                        color = if (isPlayingThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                        else Color.Transparent
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = if (item.isFavorite) "★" else "☆",
-                                                modifier = Modifier.clickable {
-                                                    val newFavState = !item.isFavorite
-
-                                                    jsonStreams = jsonStreams.map {
-                                                        if (it.id == item.id) it.copy(isFavorite = newFavState) else it
-                                                    }.distinctBy { s -> s.id }
-
-                                                    if (newFavState && jsonStreams.none { s -> s.id == item.id }) {
-                                                        jsonStreams = jsonStreams + item.copy(isFavorite = true)
-                                                    }
-                                                    StreamFavoritesManager.saveFavorites(jsonStreams)
-
-                                                    recentStreams = recentStreams.map {
-                                                        if (it.id == item.id) {
-                                                            val updated = it.copy(isFavorite = newFavState)
-                                                            if (newFavState && jsonStreams.none { js -> js.id == it.id }) {
-                                                                jsonStreams = (listOf(updated) + jsonStreams).distinctBy { s -> s.id }
-                                                                StreamFavoritesManager.saveFavorites(jsonStreams)
-                                                            }
-                                                            updated
-                                                        } else {
-                                                            it
-                                                        }
-                                                    }
-                                                    StreamFavoritesManager.saveRecents(recentStreams)
-                                                },
-                                                fontSize = 18.sp,
-                                                color = if (item.isFavorite) Color(0xFFFFD700) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-
-                                            Column(
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text(
-                                                    text = item.name,
-                                                    maxLines = 1,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                                Text(
-                                                    text = cleanIdDisplay,
-                                                    maxLines = 1,
-                                                    fontSize = 11.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-
-                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = "✏️",
-                                                    modifier = Modifier
-                                                        .clickable {
-                                                            channelToEdit = item
-                                                            editedNameInput = item.name
-                                                        }
-                                                        .padding(4.dp),
-                                                    fontSize = 13.sp
-                                                )
-                                                Text(
-                                                    text = "🗑️",
-                                                    modifier = Modifier
-                                                        .clickable {
-                                                            if (selectedTab == 0) {
-                                                                jsonStreams = jsonStreams.filter { it.id != item.id }
-                                                                StreamFavoritesManager.saveFavorites(jsonStreams)
-                                                            } else {
-                                                                recentStreams = recentStreams.filter { it.id != item.id }
-                                                                StreamFavoritesManager.saveRecents(recentStreams)
-                                                            }
-                                                        }
-                                                        .padding(4.dp),
-                                                    fontSize = 13.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            OutlinedButton(
-                                onClick = { showStatsOverlay = !showStatsOverlay },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(if (showStatsOverlay) "Ocultar Stats" else "Mostrar Stats", fontSize = 13.sp)
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    }
-                }
+                Sidebar(
+                    library = library,
+                    recents = recents,
+                    currentId = currentId.takeIf { uiState is MainUiState.Playing || uiState is MainUiState.Loading },
+                    quickInput = quickInput,
+                    onQuickInput = { quickInput = it },
+                    tab = tab, onTab = { tab = it; groupFilter = null },
+                    query = query, onQuery = { query = it },
+                    groupFilter = groupFilter, onGroupFilter = { groupFilter = it },
+                    onPlay = { play(it.id, it.name); quickInput = "" },
+                    onPlayQuick = { play(quickInput) },
+                    onToggleFavorite = ::toggleFavorite,
+                    onEdit = { toEdit = it; editName = it.name },
+                    onDelete = { item ->
+                        if (tab == 2) saveRecents(recents.filter { it.id != item.id })
+                        else saveLibrary(library.filter { it.id != item.id })
+                    },
+                    onImport = { showImport = true }
+                )
             }
 
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight()
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     when (val state = uiState) {
-                        is MainUiState.Idle -> {
-                            Text(
-                                text = "Introduce un Content ID o selecciona un canal para reproducir.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        is MainUiState.Idle -> EmptyPlayer()
+                        is MainUiState.Loading -> Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            CircularProgressIndicator(color = Accent)
+                            Text("Conectando con el stream…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        is MainUiState.Loading -> {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                CircularProgressIndicator()
-                                Text("Cargando Stream AceStream...", color = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                        is MainUiState.Error -> {
-                            Text(
-                                text = state.error.toUiText(),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                        is MainUiState.Playing -> {
+                        is MainUiState.Error -> Text(state.error.toUiText(), color = MaterialTheme.colorScheme.error)
+                        is MainUiState.Playing -> key(state.streamUrl) {
                             VideoPlayer(
                                 url = state.streamUrl,
-                                initialBufferSeconds = savedBufferSeconds,
-                                onBufferChanged = { savedBufferSeconds = it },
+                                initialBufferSeconds = 3,
+                                onBufferChanged = {},
                                 onToggleFullScreen = onToggleFullscreen,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -478,71 +191,210 @@ fun MainScreen(
                     }
                 }
 
-                if (showStatsOverlay && uiState is MainUiState.Playing) {
-                    Surface(
-                        color = Color(0xFF141414).copy(alpha = 0.95f),
-                        modifier = Modifier.fillMaxWidth()
+                if (uiState is MainUiState.Playing) {
+                    LiveBar(
+                        timeshift = timeshift,
+                        stats = stats,
+                        onSeek = viewModel::seekTo,
+                        onSkip = viewModel::skipBy,
+                        onGoLive = viewModel::goLive
+                    )
+                }
+            }
+        }
+
+        toEdit?.let { target ->
+            AlertDialog(
+                onDismissRequest = { toEdit = null },
+                title = { Text("Renombrar canal") },
+                text = { OutlinedTextField(editName, { editName = it }, singleLine = true, label = { Text("Nombre") }) },
+                confirmButton = {
+                    Button(onClick = {
+                        saveLibrary(library.map { if (it.id == target.id) it.copy(name = editName) else it })
+                        saveRecents(recents.map { if (it.id == target.id) it.copy(name = editName) else it })
+                        toEdit = null
+                    }) { Text("Guardar") }
+                },
+                dismissButton = { TextButton(onClick = { toEdit = null }) { Text("Cancelar") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyPlayer() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(
+            Modifier.size(72.dp).clip(CircleShape).background(Accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) { AppIcons.Play(Accent, 30.dp) }
+        Text("Elige un canal para empezar", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Selecciona uno de la lista, pega un ID o importa tu lista de canales.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun Sidebar(
+    library: List<StreamItem>,
+    recents: List<StreamItem>,
+    currentId: String?,
+    quickInput: String,
+    onQuickInput: (String) -> Unit,
+    tab: Int, onTab: (Int) -> Unit,
+    query: String, onQuery: (String) -> Unit,
+    groupFilter: String?, onGroupFilter: (String?) -> Unit,
+    onPlay: (StreamItem) -> Unit,
+    onPlayQuick: () -> Unit,
+    onToggleFavorite: (StreamItem) -> Unit,
+    onEdit: (StreamItem) -> Unit,
+    onDelete: (StreamItem) -> Unit,
+    onImport: () -> Unit
+) {
+    val base = when (tab) {
+        0 -> library
+        1 -> library.filter { it.isFavorite }
+        else -> recents
+    }
+    val groups = remember(base) { base.map { it.group }.filter { it.isNotBlank() }.distinct() }
+    val shown = base.filter { item ->
+        (groupFilter == null || item.group == groupFilter) &&
+                (query.isBlank() || item.name.contains(query, true) || item.id.contains(query, true))
+    }
+
+    Surface(Modifier.width(340.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Ace Player", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${library.size} canales", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(Accent).clickable(onClick = onImport)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppIcons.Plus(Color.White, 14.dp)
+                    Text("Importar", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            // Quick open by ID / link
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SidebarField(quickInput, onQuickInput, "ID o acestream://…", Modifier.weight(1f))
+                Box(
+                    Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (quickInput.isNotBlank()) Accent else Color.White.copy(alpha = 0.08f))
+                        .let { if (quickInput.isNotBlank()) it.clickable(onClick = onPlayQuick) else it },
+                    contentAlignment = Alignment.Center
+                ) { AppIcons.Play(Color.White, 16.dp) }
+            }
+
+            // Tabs
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.05f)).padding(3.dp)
+            ) {
+                listOf("Canales", "Favoritos", "Recientes").forEachIndexed { i, label ->
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                            .background(if (tab == i) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable { onTab(i) }.padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
                     ) {
+                        Text(
+                            label, fontSize = 12.sp,
+                            fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (tab == i) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            SidebarField(query, onQuery, "Buscar canal…", Modifier.fillMaxWidth())
+
+            if (groups.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item { GroupChip("Todos", groupFilter == null) { onGroupFilter(null) } }
+                    items(groups) { g -> GroupChip(g, groupFilter == g) { onGroupFilter(if (groupFilter == g) null else g) } }
+                }
+            }
+
+            if (shown.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        when {
+                            query.isNotBlank() -> "Sin resultados"
+                            tab == 1 -> "Marca canales con la estrella"
+                            tab == 2 -> "Aún no has visto nada"
+                            else -> "Importa una lista para empezar"
+                        },
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(shown, key = { it.id }) { item ->
+                        val playing = item.id == currentId
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (playing) Accent.copy(alpha = 0.16f) else Color.Transparent)
+                                .clickable { onPlay(item) }.padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = if (liveStats.isLive) "● EN DIRECTO" else "○ DIFERIDO",
-                                color = if (liveStats.isLive) Color(0xFFF87171) else Color.Gray,
-                                fontSize = 12.sp
-                            )
-                            Text("Bajada: ${liveStats.downloadSpeedKbps} KB/s", color = Color(0xFFBCBEC4), fontSize = 12.sp)
-                            Text("Subida: ${liveStats.uploadSpeedKbps} KB/s", color = Color(0xFFBCBEC4), fontSize = 12.sp)
-                            Text(
-                                text = "Buffer: ${liveStats.bufferPercentage}% (~${savedBufferSeconds}s)",
-                                color = Color(0xFFBCBEC4),
-                                fontSize = 12.sp
-                            )
-                            Text("Peers: ${liveStats.peersCount}", color = Color(0xFFBCBEC4), fontSize = 12.sp)
+                            ChannelAvatar(item)
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                                    color = if (playing) Accent else MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    item.group.ifBlank { item.id.take(12) + "…" },
+                                    maxLines = 1, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconTap({ onEdit(item) }) { AppIcons.Edit(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
+                            IconTap({ onDelete(item) }) { AppIcons.Close(MaterialTheme.colorScheme.onSurfaceVariant, 13.dp) }
+                            IconTap({ onToggleFavorite(item) }) {
+                                AppIcons.Star(if (item.isFavorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, item.isFavorite, 18.dp)
+                            }
                         }
                     }
                 }
             }
         }
-
-        if (channelToEdit != null) {
-            AlertDialog(
-                onDismissRequest = { channelToEdit = null },
-                title = { Text("Editar nombre del canal") },
-                text = {
-                    OutlinedTextField(
-                        value = editedNameInput,
-                        onValueChange = { editedNameInput = it },
-                        singleLine = true,
-                        label = { Text("Nombre") }
-                    )
-                },
-                confirmButton = {
-                    Button(onClick = {
-                        val targetId = channelToEdit!!.id
-                        jsonStreams = jsonStreams.map {
-                            if (it.id == targetId) it.copy(name = editedNameInput) else it
-                        }
-                        StreamFavoritesManager.saveFavorites(jsonStreams)
-
-                        recentStreams = recentStreams.map {
-                            if (it.id == targetId) it.copy(name = editedNameInput) else it
-                        }
-                        StreamFavoritesManager.saveRecents(recentStreams)
-
-                        channelToEdit = null
-                    }) {
-                        Text("Guardar")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { channelToEdit = null }) {
-                        Text("Cancelar")
-                    }
-                }
-            )
-        }
     }
+}
+
+@Composable
+private fun IconTap(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(Modifier.clip(CircleShape).clickable(onClick = onClick).padding(5.dp), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun GroupChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label, fontSize = 11.sp, maxLines = 1,
+        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.clip(RoundedCornerShape(50))
+            .background(if (selected) Accent else Color.White.copy(alpha = 0.07f))
+            .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 5.dp)
+    )
+}
+
+@Composable
+private fun SidebarField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier) {
+    OutlinedTextField(
+        value = value, onValueChange = onChange, singleLine = true, modifier = modifier.heightIn(min = 42.dp),
+        placeholder = { Text(hint, fontSize = 13.sp) },
+        textStyle = TextStyle(fontSize = 13.sp),
+        shape = RoundedCornerShape(10.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Accent,
+            unfocusedBorderColor = Color.Transparent,
+            unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+            focusedContainerColor = Color.White.copy(alpha = 0.08f)
+        )
+    )
 }
