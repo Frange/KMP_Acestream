@@ -49,6 +49,12 @@ The GitHub Actions workflow in [`.github/workflows/build.yml`](.github/workflows
 - `shared/` – engine API client and repository.
 - `scripts/` – build scripts for macOS and Windows.
 
+## License
+
+KMP Acestream is free and open-source software, released under the **GNU Affero General Public License v3.0** (see [`LICENSE`](LICENSE)). You may use, study, modify and share it at no cost, provided derivative works remain under the same license. The AGPL was chosen to stay compatible with the components the app bundles (see below).
+
+The application ships no channels, playlists or other content.
+
 ## Third-party software and licenses
 
 ### Outpace engine
