@@ -31,6 +31,10 @@ fun SettingsScreen(
     bufferSeconds: Int,
     autoBuffer: Boolean,
     onBuffer: (Int?, Boolean) -> Unit,
+    warp: Boolean?,
+    warnNoWarp: Boolean,
+    onWarnNoWarp: (Boolean) -> Unit,
+    onOpenWarp: () -> Unit,
     onLanguage: (String) -> Unit,
     onDownload: () -> Unit,
     onUpload: () -> Unit,
@@ -69,6 +73,19 @@ fun SettingsScreen(
                     FilterChip(selected = !autoBuffer && bufferSeconds == s, onClick = { onBuffer(s, false) }, label = { Text("$s s") })
                 }
             }
+
+            HorizontalDivider()
+            Text(t("settings_warp"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("settings_warp_help"), fontSize = 11.sp, color = muted)
+            Text(
+                when (warp) { true -> t("warp_status_on"); false -> t("warp_status_off"); null -> t("warp_status_unknown") },
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Switch(checked = warnNoWarp, onCheckedChange = onWarnNoWarp)
+                Text(t("warp_warn"), fontSize = 13.sp)
+            }
+            OutlinedButton(onClick = onOpenWarp) { Text(t("warp_open")) }
 
             HorizontalDivider()
             Text(t("settings_cast"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
