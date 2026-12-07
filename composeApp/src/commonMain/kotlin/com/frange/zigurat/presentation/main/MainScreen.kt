@@ -982,7 +982,26 @@ private fun Sidebar(
         val me = info.visibleItemsInfo.firstOrNull { it.key == k } ?: return
         val y = me.offset + me.size / 2f + dragDelta
         val hit = info.visibleItemsInfo.firstOrNull { it.key != k && y >= it.offset && y < it.offset + it.size }
-        dropTarget = hit?.let { (it.key as String) to (y > it.offset + it.size / 2f) }
+        dropTarget = if (k.startsWith("h|g:")) {
+            // Dragging a whole group: it can only land before or after another group, never inside one.
+            // Pointing at any row of group X means "before X" in the upper half of X's block, "after X" in the lower half.
+            hit?.let { h ->
+                val hk = h.key as String
+                val section = when {
+                    hk.startsWith("h|g:") -> hk.removePrefix("h|")
+                    hk.startsWith("g:") -> hk.substringBeforeLast("|")
+                    else -> null
+                }
+                if (section == null || "h|$section" == k) null
+                else {
+                    val block = info.visibleItemsInfo.filter { it.key == "h|$section" || (it.key as? String)?.startsWith("$section|") == true }
+                    val top = block.minOf { it.offset }.toFloat()
+                    val last = block.maxByOrNull { it.offset + it.size }!!
+                    val bottom = (last.offset + last.size).toFloat()
+                    if (y < (top + bottom) / 2f) "h|$section" to false else (last.key as String) to true
+                }
+            }
+        } else hit?.let { (it.key as String) to (y > it.offset + it.size / 2f) }
         val viewport = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
         scrollDir = when {
             y < 36f -> -1
