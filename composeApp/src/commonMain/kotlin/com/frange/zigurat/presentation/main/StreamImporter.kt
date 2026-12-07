@@ -1,0 +1,93 @@
+package com.frange.zigurat.presentation.main
+
+import com.frange.zigurat.shared.domain.model.StreamItem
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/**
+ * Detects Ace Stream channels in pasted text. Understands:
+ *  - JSON (any nesting) whose objects carry a 40-hex `hash`/`id`/`content_id`/`infohash`/`url`
+ *    plus optional `title`/`name`, `group`/`category` and `logo`/`icon`
+ *  - M3U lists (`#EXTINF` + `acestream://<hash>`)
+ *  - any other text containing `acestream://<hash>` links or bare 40-hex hashes
+ */
+object StreamImporter {
+    private val HASH = Regex("(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
+    private val ID_KEYS = listOf("hash", "id", "content_id", "contentId", "infohash", "acestream", "url", "link")
+    private val NAME_KEYS = listOf("title", "name", "channel", "label")
+    private val GROUP_KEYS = listOf("group", "category", "group_title", "groupTitle")
+    private val LOGO_KEYS = listOf("logo", "icon", "tvg_logo", "tvg-logo", "image")
+
+    fun parse(text: String): List<StreamItem> {
+        val input = text.trim()
+        if (input.isEmpty()) return emptyList()
+        val fromJson = runCatching { walk(Json.parseToJsonElement(input)) }.getOrDefault(emptyList())
+        val items = fromJson.ifEmpty { parseLoose(input) }
+        return StreamFavoritesManager.mergeDuplicates(items)
+    }
+
+    /** How many entries of [text] repeat a content id already present earlier in it. */
+    fun countDuplicates(text: String): Int {
+        val input = text.trim()
+        if (input.isEmpty()) return 0
+        val fromJson = runCatching { walk(Json.parseToJsonElement(input)) }.getOrDefault(emptyList())
+        val all = fromJson.ifEmpty { parseLoose(input) }
+        return all.size - all.map { it.id }.distinct().size
+    }
+
+    private fun walk(element: JsonElement): List<StreamItem> = when (element) {
+        is JsonArray -> element.flatMap { walk(it) }
+        is JsonObject -> toItem(element)?.let { listOf(it) } ?: element.values.flatMap { walk(it) }
+        is JsonPrimitive -> if (element.isString) {
+            HASH.find(element.content)?.value?.lowercase()?.let { listOf(StreamItem(id = it, name = it)) }
+                ?: emptyList()
+        } else emptyList()
+    }
+
+    private fun toItem(obj: JsonObject): StreamItem? {
+        fun str(keys: List<String>): String? = keys.firstNotNullOfOrNull { k ->
+            (obj[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() }
+        }
+
+        val id = ID_KEYS.firstNotNullOfOrNull { k ->
+            (obj[k] as? JsonPrimitive)?.contentOrNull?.let { HASH.find(it)?.value }
+        }?.lowercase() ?: return null
+        return StreamItem(
+            id = id,
+            name = str(NAME_KEYS)?.trim() ?: id,
+            group = str(GROUP_KEYS)?.trim().orEmpty(),
+            logo = str(LOGO_KEYS)?.trim().orEmpty(),
+            isFavorite = (obj["favorite"] as? JsonPrimitive)?.contentOrNull == "true",
+            verified = (obj["verified"] as? JsonPrimitive)?.contentOrNull == "true",
+            failures = (obj["failures"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        )
+    }
+
+    private fun parseLoose(input: String): List<StreamItem> {
+        val result = mutableListOf<StreamItem>()
+        var extName: String? = null
+        var extGroup = ""
+        for (raw in input.lines()) {
+            val line = raw.trim()
+            if (line.startsWith("#EXTINF", ignoreCase = true)) {
+                extName = line.substringAfterLast(",", "").trim().ifEmpty { null }
+                extGroup = Regex("group-title=\"([^\"]*)\"").find(line)?.groupValues?.get(1).orEmpty()
+                continue
+            }
+            for (m in HASH.findAll(line)) {
+                val id = m.value.lowercase()
+                val rest = line.replace(Regex("acestream://\\S*|https?://\\S*"), " ")
+                    .replace(HASH, " ")
+                    .trim(' ', '-', ':', ',', '|', '=', ';', '\t')
+                result += StreamItem(id = id, name = extName ?: rest.ifBlank { id }, group = extGroup)
+                extName = null
+                extGroup = ""
+            }
+        }
+        return result
+    }
+}

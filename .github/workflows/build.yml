@@ -70,11 +70,11 @@ jobs:
       - name: Build APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          KMP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ZIGURAT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            export KMP_KEYSTORE="$RUNNER_TEMP/release.jks"
+            export ZIGURAT_KEYSTORE="$RUNNER_TEMP/release.jks"
             ./gradlew :composeApp:assembleRelease --no-daemon
             cp composeApp/build/outputs/apk/release/*.apk Zigurat-Player-android.apk
           else

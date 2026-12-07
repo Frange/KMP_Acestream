@@ -72,7 +72,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.frange.kmpacestream"
+    namespace = "com.frange.zigurat"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
@@ -94,14 +94,14 @@ android {
 
     // Release signing. The key comes from environment variables (CI secrets or a local shell);
     // without them the release build is left unsigned and the debug build is used instead.
-    val signingKeystore = System.getenv("KMP_KEYSTORE")
+    val signingKeystore = System.getenv("ZIGURAT_KEYSTORE")
     if (signingKeystore != null && file(signingKeystore).exists()) {
         signingConfigs {
             create("release") {
                 storeFile = file(signingKeystore)
-                storePassword = System.getenv("KMP_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KMP_KEY_ALIAS") ?: "zigurat"
-                keyPassword = System.getenv("KMP_KEYSTORE_PASSWORD")
+                storePassword = System.getenv("ZIGURAT_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ZIGURAT_KEY_ALIAS") ?: "zigurat"
+                keyPassword = System.getenv("ZIGURAT_KEYSTORE_PASSWORD")
             }
         }
     }
@@ -123,7 +123,7 @@ android {
 val composeExtension = extensions.getByType<org.jetbrains.compose.ComposeExtension>()
 composeExtension.desktop {
     application {
-        mainClass = "com.frange.kmpacestream.MainKt"
+        mainClass = "com.frange.zigurat.MainKt"
         nativeDistributions {
             targetFormats(
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg,

@@ -54,7 +54,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.frange.kmpacestream.shared"
+    namespace = "com.frange.zigurat.shared"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {

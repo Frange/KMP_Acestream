@@ -27,16 +27,16 @@ You can also create or edit `library.json` by hand. Use the file produced by **E
 
 ```python
 import sys
-sys.path.append("/home/pi/acestream")   # folder that contains the file
-import acestream_server                 # the file, copied or renamed to acestream_server.py
-acestream_server.start(background=True)
+sys.path.append("/home/pi/zigurat")   # folder that contains the file
+import zigurat_server                 # the file, copied or renamed to zigurat_server.py
+zigurat_server.start(background=True)
 ```
 
 `start(background=True)` returns immediately, so the host program keeps running as usual.
 
 ## Start at boot (systemd)
 
-Create `/etc/systemd/system/kmp-list.service`:
+Create `/etc/systemd/system/zigurat-list.service`:
 
 ```ini
 [Unit]
@@ -45,8 +45,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/bin/python3 /home/pi/kmp-list/library_server.py
-WorkingDirectory=/home/pi/kmp-list
+ExecStart=/usr/bin/python3 /home/pi/zigurat-list/library_server.py
+WorkingDirectory=/home/pi/zigurat-list
 Restart=on-failure
 User=pi
 
@@ -54,7 +54,7 @@ User=pi
 WantedBy=multi-user.target
 ```
 
-Then run `sudo systemctl enable --now kmp-list`.
+Then run `sudo systemctl enable --now zigurat-list`.
 
 ## Security
 

@@ -10,8 +10,8 @@ Uses only the Python standard library. There is no authentication: run it on a t
 
 It can also be started from another Python program without blocking it:
 
-    import acestream_server
-    acestream_server.start(background=True)
+    import zigurat_server
+    zigurat_server.start(background=True)
 
 Environment variables:
     PORT           listening port (default 8787)
@@ -82,7 +82,7 @@ def start(background=False):
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print("Serving %s on port %d" % (FILE, PORT), flush=True)
     if background:
-        threading.Thread(target=httpd.serve_forever, name="acestream-list", daemon=True).start()
+        threading.Thread(target=httpd.serve_forever, name="zigurat-list", daemon=True).start()
     else:
         httpd.serve_forever()
     return httpd

@@ -1,4 +1,4 @@
-package com.frange.kmpacestream.shared.domain.repository
+package com.frange.zigurat.shared.domain.repository
 
 interface PreferenceSyncListener {
     fun onPreferencesChanged(

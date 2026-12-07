@@ -17,7 +17,7 @@
         android:supportsRtl="true">
 
         <activity
-            android:name="com.frange.kmpacestream.MainActivity"
+            android:name="com.frange.zigurat.MainActivity"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.ZiguratPlayer"
