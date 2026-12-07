@@ -1016,9 +1016,10 @@ internal fun Sidebar(
             }
         } else hit?.let { (it.key as String) to (y > it.offset + it.size / 2f) }
         val viewport = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+        // Only auto-scroll when there is somewhere to scroll to
         scrollDir = when {
-            y < 36f -> -1
-            y > viewport - 36f -> 1
+            y < 36f && listState.canScrollBackward -> -1
+            y > viewport - 36f && listState.canScrollForward -> 1
             else -> 0
         }
     }
@@ -1151,16 +1152,9 @@ internal fun Sidebar(
                         val rk = rowKeyOf(row)
                         val isDragged = dragKey == rk
                         val draggable = dragEnabled && (row is SidebarRow.Channel || (row is SidebarRow.Header && row.key.startsWith("g:")))
+                        // The gesture sits OUTSIDE the translated layer: inside it, the row following the pointer
+                        // would shrink the deltas it receives and the drag would drift or stall.
                         val rowMod = Modifier
-                            .zIndex(if (isDragged) 1f else 0f)
-                            .graphicsLayer {
-                                // The pointer's own position decides where the dragged row is drawn, whatever the list does underneath
-                                translationY = if (isDragged) {
-                                    val me = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == rk }
-                                    if (me != null) pointerY - (me.offset + me.size / 2f) else 0f
-                                } else 0f
-                                alpha = if (isDragged) 0.85f else 1f
-                            }
                             .dragReorder(
                                 enabled = draggable, rowKey = rk,
                                 onStart = {
@@ -1170,6 +1164,14 @@ internal fun Sidebar(
                                 onMove = { pointerY += it; recompute() },
                                 onEnd = { endDrag(it) }
                             )
+                            .zIndex(if (isDragged) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragged) {
+                                    val me = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == rk }
+                                    if (me != null) pointerY - (me.offset + me.size / 2f) else 0f
+                                } else 0f
+                                alpha = if (isDragged) 0.85f else 1f
+                            }
                         Box(rowMod) {
                         when (row) {
                             is SidebarRow.Header -> Row(
@@ -1405,6 +1407,7 @@ private fun Modifier.dragReorder(
     onMove: (Float) -> Unit,
     onEnd: (commit: Boolean) -> Unit
 ): Modifier = if (!enabled) this else pointerInput(rowKey) {
+    try {
     if (IsAndroid) {
         detectDragGesturesAfterLongPress(
             onDragStart = { onStart() },
@@ -1419,6 +1422,10 @@ private fun Modifier.dragReorder(
             onDragCancel = { onEnd(false) },
             onDrag = { change, amount -> change.consume(); onMove(amount.y) }
         )
+    }
+    } finally {
+        // If the gesture is torn down without a proper end (row disposed...), the drag state must not stay stuck
+        onEnd(false)
     }
 }
 

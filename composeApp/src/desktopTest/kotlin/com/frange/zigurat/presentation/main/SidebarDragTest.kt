@@ -157,4 +157,45 @@ class SidebarDragTest {
         assertEquals("AAA", result.last())
         assert(result.first() != "AAA") { "AAA did not move: $result" }
     }
+
+    /** Several drags in a row inside one composition, letting the UI settle between every mouse move (like a real mouse). */
+    @Test fun sequentialDragsWithSettling() {
+        var result = groups0
+        runComposeUiTest {
+            val order = mutableStateOf(groups0)
+            setContent {
+                MaterialTheme {
+                    Sidebar(
+                        modifier = Modifier.fillMaxSize(), expanded = emptySet(), onToggleSection = {}, onMoveGroup = { _, _ -> },
+                        onDropGroup = { name, idx ->
+                            val l = order.value.toMutableList()
+                            l.remove(name); l.add(idx.coerceIn(0, l.size), name)
+                            order.value = l
+                        },
+                        onDropChannel = { _, _, _, _ -> }, onPinGroup = {},
+                        library = library, recents = emptyList(), allGroups = order.value,
+                        onManageGroups = {}, currentId = null, quickInput = "", onQuickInput = {},
+                        tab = 0, onTab = {}, query = "", onQuery = {},
+                        canAddSecond = false, onAddSecond = {}, onPlay = {}, onPlayQuick = {},
+                        pickingSecond = false, onToggleFavorite = {}, onEdit = {}, onCopy = {},
+                        onUngroup = {}, onDelete = {}, onImport = {}, onExport = {}, onSettings = {}
+                    )
+                }
+            }
+            waitForIdle()
+            fun step(name: String, dy: Float, expect: List<String>) {
+                onNodeWithText(name).performMouseInput { moveTo(center); press() }
+                waitForIdle()
+                repeat(12) { onNodeWithText(name).performMouseInput { moveBy(Offset(0f, dy / 12)) }; waitForIdle() }
+                onNodeWithText(name).performMouseInput { release() }
+                waitForIdle()
+                assertEquals(expect, order.value, "after dragging $name by $dy")
+            }
+            step("AAA", 100f, listOf("BBB", "CCC", "AAA", "DDD"))
+            step("DDD", -100f, listOf("BBB", "DDD", "CCC", "AAA"))
+            step("BBB", 120f, listOf("DDD", "CCC", "BBB", "AAA"))
+            step("AAA", -150f, listOf("AAA", "DDD", "CCC", "BBB"))
+            result = order.value
+        }
+    }
 }
