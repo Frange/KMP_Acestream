@@ -153,8 +153,11 @@ private fun MainScreenContent(
         val stats by viewModel.stats.collectAsState()
         val engineUp by viewModel.engineUp.collectAsState()
         val secondary by viewModel.secondary.collectAsState()
+        val secondaryTimeshift by viewModel.secondaryTimeshift.collectAsState()
+        val secondaryStats by viewModel.secondaryStats.collectAsState()
+        var secondaryHealth by remember { mutableStateOf(PlayerHealth()) }
         var secondaryRendered by remember { mutableStateOf(false) }
-        LaunchedEffect(secondary?.id) { secondaryRendered = false }
+        LaunchedEffect(secondary?.id) { secondaryRendered = false; secondaryHealth = PlayerHealth() }
 
         var library by remember { mutableStateOf(getInitialStreamList()) }
         var recents by remember { mutableStateOf(StreamFavoritesManager.loadRecents()) }
@@ -554,6 +557,8 @@ private fun MainScreenContent(
         val elapsedSec = ((clockMs - startedAt) / 1000).toInt().coerceAtLeast(0)
         val bg = MaterialTheme.colorScheme.background
 
+        val dualActive = secondary != null && playing
+
         val primaryPlayer: @Composable (Modifier) -> Unit = { m ->
             Box(
                 m.background(if (uiState is MainUiState.Idle) bg else Color.Black),
@@ -572,6 +577,7 @@ private fun MainScreenContent(
                                 url = state.streamUrl,
                                 initialBufferSeconds = bufferSeconds,
                                 onHealth = { health = it },
+                                showFullscreen = !dualActive,
                                 onBufferChanged = {},
                                 onToggleFullScreen = onToggleFullscreen,
                                 onFirstFrame = { everRendered = true; markVerified(currentId) },
@@ -602,7 +608,7 @@ private fun MainScreenContent(
                 Box(primaryMod) {
                     primaryPlayer(Modifier.fillMaxSize())
                     if (dual) PaneChrome(
-                        title = (library.find { it.id == currentId } ?: recents.find { it.id == currentId })?.name ?: currentId,
+                        title = "1 · " + ((library.find { it.id == currentId } ?: recents.find { it.id == currentId })?.name ?: currentId),
                         onClose = {
                             // Closing the main channel promotes the second one
                             val next = sec!!.id
@@ -621,6 +627,7 @@ private fun MainScreenContent(
                                 url = url,
                                 initialBufferSeconds = bufferSeconds,
                                 onFirstFrame = { secondaryRendered = true; markVerified(sec.id) },
+                                onHealth = { secondaryHealth = it },
                                 startMuted = true,
                                 showFullscreen = false,
                                 modifier = Modifier.fillMaxSize()
@@ -634,10 +641,16 @@ private fun MainScreenContent(
                             }
                         }
                         PaneChrome(
-                            title = (library.find { it.id == sec.id } ?: recents.find { it.id == sec.id })?.name ?: sec.id,
+                            title = "2 · " + ((library.find { it.id == sec.id } ?: recents.find { it.id == sec.id })?.name ?: sec.id),
                             onClose = { viewModel.stopSecondary() }
                         )
                     }
+                    // One full-screen button for both videos, always visible in the bottom-right corner
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).padding(10.dp).size(36.dp).clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.75f)).clickable(onClick = onToggleFullscreen),
+                        contentAlignment = Alignment.Center
+                    ) { AppIcons.Fullscreen(Color.White, 18.dp) }
                 }
             }
         }
@@ -645,7 +658,11 @@ private fun MainScreenContent(
         val liveBar: @Composable () -> Unit = {
             if (playing && !isFullscreen) {
                 val now = library.find { it.id == currentId } ?: recents.find { it.id == currentId }
+                val sec = secondary
+                val first: @Composable (Modifier) -> Unit = { m ->
                 LiveBar(
+                    modifier = m,
+                    badge = if (sec != null) "1" else null,
                     name = now?.name ?: "Reproduciendo",
                     id = currentId,
                     onCopyId = { copy(currentId) },
@@ -661,6 +678,28 @@ private fun MainScreenContent(
                     pickingSecond = pickingSecond,
                     onPickSecond = { pickingSecond = !pickingSecond }
                 )
+                }
+                if (sec == null) first(Modifier.fillMaxWidth())
+                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    first(Modifier.weight(1f))
+                    val secItem = library.find { it.id == sec.id } ?: recents.find { it.id == sec.id }
+                    LiveBar(
+                        modifier = Modifier.weight(1f),
+                        badge = "2",
+                        showActions = false,
+                        name = secItem?.name ?: sec.id,
+                        id = sec.id,
+                        onCopyId = { copy(sec.id) },
+                        timeshift = secondaryTimeshift,
+                        stats = secondaryStats,
+                        onSeek = viewModel::seekSecondary,
+                        onSkip = viewModel::skipSecondary,
+                        onGoLive = viewModel::goLiveSecondary,
+                        onCast = {},
+                        health = secondaryHealth,
+                        bufferSeconds = bufferSeconds
+                    )
+                }
             }
         }
 

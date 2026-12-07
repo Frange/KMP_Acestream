@@ -1,0 +1,165 @@
+package com.frange.zigurat.presentation.main
+
+import com.frange.zigurat.shared.domain.model.EngineStats
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import java.net.URL
+
+/**
+ * Everything the app tracks about one playing channel: engine statistics and the rewind timeline
+ * (seek, skip, back to live). The split view runs one of these per video.
+ * [onUrl] receives the new playback URL whenever a seek or "go live" changes it.
+ */
+class StreamSession(
+    private val scope: CoroutineScope,
+    private val onUrl: (String) -> Unit
+) {
+    private val _stats = MutableStateFlow(EngineStats())
+    val stats: StateFlow<EngineStats> = _stats.asStateFlow()
+
+    private val _timeshift = MutableStateFlow(TimeshiftUiState())
+    val timeshift: StateFlow<TimeshiftUiState> = _timeshift.asStateFlow()
+
+    private var client: TimeshiftClient? = null
+    private var pollJob: Job? = null
+    private var generation = 0L
+
+    // Replay bookkeeping: position = replayBaseMs + wall-clock elapsed since the replay started.
+    private var replayBaseMs = 0L
+    private var replayWallStart = 0L
+    private var replayEndMs = 0L
+
+    fun start(statUrl: String?, commandUrl: String?) {
+        stop()
+        generation = 0
+        client = commandUrl?.let { TimeshiftClient(it) }
+        _timeshift.value = TimeshiftUiState(supported = client != null)
+        pollJob = scope.launch {
+            while (isActive) {
+                if (statUrl != null) withContext(Dispatchers.IO) { pollStats(statUrl) }
+                client?.let { c -> withContext(Dispatchers.IO) { pollTimeshift(c) } }
+                delay(1000)
+            }
+        }
+    }
+
+    fun stop() {
+        pollJob?.cancel()
+        pollJob = null
+        val old = client
+        client = null
+        if (old != null) scope.launch(Dispatchers.IO) { old.stop() }
+        _stats.value = EngineStats()
+        _timeshift.value = TimeshiftUiState()
+    }
+
+    /** Stops the engine side without needing a coroutine scope (the view model is being destroyed). */
+    fun stopBlocking() {
+        pollJob?.cancel()
+        client?.let { c -> Thread { c.stop() }.start() }
+        client = null
+    }
+
+    /** Jump to an absolute position on the retained timeline (ms). */
+    fun seekTo(positionMs: Long) {
+        val c = client ?: return
+        val ts = _timeshift.value
+        if (ts.busy) return
+        if (positionMs >= ts.endMs - 3_000) {
+            goLive()
+            return
+        }
+        val target = positionMs.coerceIn(ts.startMs, ts.endMs)
+        scope.launch {
+            _timeshift.value = _timeshift.value.copy(busy = true, message = null)
+            val v = withContext(Dispatchers.IO) { c.seek(target, generation) }
+            if (v == null) {
+                _timeshift.value = _timeshift.value.copy(busy = false, message = t("seek_fail"))
+                return@launch
+            }
+            generation = v.generation
+            replayBaseMs = v.snapshotStartMs ?: target
+            replayEndMs = v.snapshotEndMs ?: _timeshift.value.endMs
+            replayWallStart = nowMs()
+            _timeshift.value = _timeshift.value.copy(isLive = false, positionMs = replayBaseMs, busy = false)
+            onUrl(v.playbackUrl)
+        }
+    }
+
+    fun skipBy(deltaMs: Long) {
+        val ts = _timeshift.value
+        if (!ts.canSeek) return
+        seekTo((if (ts.isLive) ts.endMs else ts.positionMs) + deltaMs)
+    }
+
+    fun goLive() {
+        val c = client ?: return
+        if (_timeshift.value.busy || _timeshift.value.isLive) return
+        scope.launch {
+            _timeshift.value = _timeshift.value.copy(busy = true, message = null)
+            val v = withContext(Dispatchers.IO) { c.live(generation) }
+            if (v == null) {
+                _timeshift.value = _timeshift.value.copy(busy = false, message = t("live_fail"))
+                return@launch
+            }
+            generation = v.generation
+            _timeshift.value = _timeshift.value.copy(isLive = true, busy = false, positionMs = _timeshift.value.endMs)
+            onUrl(v.playbackUrl)
+        }
+    }
+
+    private fun pollStats(statUrl: String) {
+        try {
+            val conn = URL(statUrl).openConnection()
+            conn.connectTimeout = 1000
+            conn.readTimeout = 1000
+            val text = conn.getInputStream().bufferedReader().use { it.readText() }
+            val r = Json.parseToJsonElement(text).jsonObject["response"] as? JsonObject ?: return
+            fun num(k: String) = (r[k] as? JsonPrimitive)?.doubleOrNull ?: 0.0
+            _stats.value = EngineStats(
+                downloadSpeedKbps = num("speed_down").toInt(),
+                uploadSpeedKbps = num("speed_up").toInt(),
+                peersCount = (r["peers"] as? JsonPrimitive)?.intOrNull ?: 0,
+                isLive = _timeshift.value.isLive,
+                status = (r["status"] as? JsonPrimitive)?.content.orEmpty(),
+                downloadedBytes = num("downloaded").toLong(),
+                bitrateBps = ((r["metadata"] as? JsonObject)?.get("bitrate") as? JsonPrimitive)?.doubleOrNull?.toLong() ?: 0L
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private suspend fun pollTimeshift(c: TimeshiftClient) {
+        val s = c.status() ?: return
+        val prev = _timeshift.value
+        val start = s.startMs ?: prev.startMs
+        val end = s.endMs ?: prev.endMs
+        if (prev.isLive) {
+            _timeshift.value = prev.copy(startMs = start, endMs = end, positionMs = end)
+        } else {
+            val pos = replayBaseMs + (nowMs() - replayWallStart)
+            if (pos >= replayEndMs - 500) {
+                _timeshift.value = prev.copy(startMs = start, endMs = end, positionMs = replayEndMs)
+                goLive()
+            } else {
+                _timeshift.value = prev.copy(startMs = start, endMs = end, positionMs = pos)
+            }
+        }
+    }
+
+    private fun nowMs(): Long = System.currentTimeMillis()
+}

@@ -55,6 +55,10 @@ fun LiveBar(
     secondActive: Boolean = false,
     pickingSecond: Boolean = false,
     onPickSecond: () -> Unit = {},
+    /** "1" / "2" while two videos are open, so each bar can be matched to its video. */
+    badge: String? = null,
+    /** Cast and add-video-2 buttons (only the main bar carries them). */
+    showActions: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -70,6 +74,7 @@ fun LiveBar(
 
     BoxWithConstraints(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
         val compact = maxWidth < 560.dp
+        val showSub = maxWidth > 430.dp
         val sub = when {
             timeshift.message != null -> timeshift.message
             !timeshift.supported -> t("no_rewind")
@@ -95,6 +100,11 @@ fun LiveBar(
             if (margin >= 0) append("  ×%.1f".format(margin))
             if (health.stalls > 0) append("  ⏸ ${health.stalls}")
         }
+        val shortBuffer = buildString {
+            append(if (health.aheadMs >= 0) "%.1f s".format(health.aheadMs / 1000.0) else "${bufferSeconds} s")
+            if (margin >= 0) append(" ×%.1f".format(margin))
+            if (health.stalls > 0) append(" ⏸${health.stalls}")
+        }
         val statsText = "↓ ${stats.downloadSpeedKbps} KB/s  ↑ ${stats.uploadSpeedKbps}  ● ${stats.peersCount}"
         val seek: @Composable (Modifier) -> Unit = { m ->
             SeekTrack(
@@ -115,6 +125,9 @@ fun LiveBar(
         ) {
             // Row 1: name, id, copy, status
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (badge != null) Box(
+                    Modifier.size(18.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center
+                ) { Text(badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White) }
                 Text(
                     name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -127,7 +140,7 @@ fun LiveBar(
                     Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCopyId).padding(5.dp),
                     contentAlignment = Alignment.Center
                 ) { AppIcons.Copy(muted, 14.dp) }
-                Row(
+                if (showActions) Row(
                     Modifier.clip(RoundedCornerShape(6.dp))
                         .background(if (pickingSecond) LiveRed.copy(alpha = 0.18f) else Color.Transparent)
                         .clickable(onClick = onPickSecond).padding(horizontal = 6.dp, vertical = 4.dp),
@@ -144,13 +157,13 @@ fun LiveBar(
                         fontSize = 11.sp, color = if (pickingSecond) LiveRed else muted, maxLines = 1
                     )
                 }
-                Box(
+                if (showActions) Box(
                     Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCast).padding(5.dp),
                     contentAlignment = Alignment.Center
                 ) { AppIcons.Cast(muted, 16.dp) }
                 Spacer(Modifier.weight(1f))
-                Text(sub ?: "", color = subColor, fontSize = 11.sp, maxLines = 1)
-                Text("● $bufferText", color = health3, fontSize = 11.sp, maxLines = 1)
+                if (showSub) Text(sub ?: "", color = subColor, fontSize = 11.sp, maxLines = 1)
+                if (!compact) Text("● $bufferText", color = health3, fontSize = 11.sp, maxLines = 1)
                 if (!compact) Text(statsText, color = muted, fontSize = 11.sp, maxLines = 1)
             }
 
@@ -163,6 +176,7 @@ fun LiveBar(
                     SkipButton("−10 s", canSeek) { onSkip(-10_000) }
                     SkipButton("+10 s", canSeek && !timeshift.isLive) { onSkip(10_000) }
                     Spacer(Modifier.weight(1f))
+                    Text("● $shortBuffer", color = health3, fontSize = 11.sp, maxLines = 1)
                     Text(statsText, color = muted, fontSize = 11.sp, maxLines = 1)
                 }
             } else {
