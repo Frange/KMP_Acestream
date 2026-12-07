@@ -175,6 +175,8 @@ private fun MainScreenContent(
         var language by remember { mutableStateOf(initialUi.language) }
         var bufferSeconds by remember { mutableIntStateOf(initialUi.bufferSeconds.coerceIn(1, 60)) }
         var autoBuffer by remember { mutableStateOf(initialUi.autoBuffer) }
+        // While true, the next channel tapped in the list becomes video 2 instead of replacing video 1
+        var pickingSecond by remember { mutableStateOf(false) }
         var warnNoWarp by remember { mutableStateOf(initialUi.warnNoWarp) }
         var warp by remember { mutableStateOf<Boolean?>(null) }
         var pendingPlay by remember { mutableStateOf<Pair<String, String?>?>(null) }
@@ -666,7 +668,10 @@ private fun MainScreenContent(
                     onGoLive = viewModel::goLive,
                     onCast = { showCast = true },
                     health = health,
-                    bufferSeconds = bufferSeconds
+                    bufferSeconds = bufferSeconds,
+                    secondActive = secondary != null,
+                    pickingSecond = pickingSecond,
+                    onPickSecond = { pickingSecond = !pickingSecond }
                 )
             }
         }
@@ -689,11 +694,15 @@ private fun MainScreenContent(
                 onQuickInput = { quickInput = it },
                 tab = tab, onTab = { tab = it },
                 query = query, onQuery = { query = it },
-                canAddSecond = playing && secondary == null,
+                canAddSecond = playing,
                 onAddSecond = { viewModel.playSecondary(it.id) },
                 warp = warp,
                 onOpenWarp = { runCatching { uriHandler.openUri(WarpCheck.INFO_URL) } },
-                onPlay = { if (warnNoWarp && warp == false) pendingPlay = it.id to it.name else { play(it.id, it.name); quickInput = "" } },
+                pickingSecond = pickingSecond,
+                onPlay = {
+                    if (pickingSecond && playing && it.id != currentId) { viewModel.playSecondary(it.id); pickingSecond = false }
+                    else if (warnNoWarp && warp == false) pendingPlay = it.id to it.name else { play(it.id, it.name); quickInput = "" }
+                },
                 onPlayQuick = { if (warnNoWarp && warp == false) pendingPlay = quickInput to null else play(quickInput) },
                 onToggleFavorite = ::toggleFavorite,
                 onEdit = { toEdit = it; editName = it.name; editId = it.id; editGroup = it.group },
@@ -904,6 +913,7 @@ private fun Sidebar(
     onAddSecond: (StreamItem) -> Unit,
     onPlay: (StreamItem) -> Unit,
     onPlayQuick: () -> Unit,
+    pickingSecond: Boolean,
     warp: Boolean?,
     onOpenWarp: () -> Unit,
     onToggleFavorite: (StreamItem) -> Unit,
@@ -1068,6 +1078,11 @@ private fun Sidebar(
                     }
                 }
             }
+
+            if (pickingSecond) Text(
+                t("pick_second_hint"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(LiveRed.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 8.dp)
+            )
 
             // Search + manage groups
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

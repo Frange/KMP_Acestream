@@ -52,6 +52,9 @@ fun LiveBar(
     onCast: () -> Unit,
     health: PlayerHealth = PlayerHealth(),
     bufferSeconds: Int = 3,
+    secondActive: Boolean = false,
+    pickingSecond: Boolean = false,
+    onPickSecond: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -124,6 +127,23 @@ fun LiveBar(
                     Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCopyId).padding(5.dp),
                     contentAlignment = Alignment.Center
                 ) { AppIcons.Copy(muted, 14.dp) }
+                Row(
+                    Modifier.clip(RoundedCornerShape(6.dp))
+                        .background(if (pickingSecond) LiveRed.copy(alpha = 0.18f) else Color.Transparent)
+                        .clickable(onClick = onPickSecond).padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AppIcons.Plus(if (pickingSecond) LiveRed else muted, 14.dp)
+                    if (!compact || pickingSecond) Text(
+                        when {
+                            pickingSecond -> t("pick_second_cancel")
+                            secondActive -> t("change_second")
+                            else -> t("add_second")
+                        },
+                        fontSize = 11.sp, color = if (pickingSecond) LiveRed else muted, maxLines = 1
+                    )
+                }
                 Box(
                     Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onCast).padding(5.dp),
                     contentAlignment = Alignment.Center
