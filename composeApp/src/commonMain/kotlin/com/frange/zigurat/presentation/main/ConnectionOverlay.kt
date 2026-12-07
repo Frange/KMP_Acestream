@@ -1,6 +1,7 @@
 package com.frange.zigurat.presentation.main
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ fun ConnectionOverlay(
     elapsedSec: Int,
     stats: EngineStats,
     reconnect: Int = 0,
+    onCancel: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val hasPeers = stats.peersCount > 0
@@ -103,6 +105,14 @@ fun ConnectionOverlay(
                 warning, fontSize = 12.sp, color = Warn,
                 modifier = Modifier.widthIn(max = 360.dp)
             )
+        }
+
+        if (onCancel != null) {
+            Box(
+                Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f))
+                    .clickable(onClick = onCancel).padding(horizontal = 20.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(t("cancel"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White) }
         }
     }
 }

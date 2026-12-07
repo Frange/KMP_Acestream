@@ -83,7 +83,8 @@ class MainViewModel(
         if (contentId.isBlank()) return
         stopSession()
 
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.value = MainUiState.Loading
             _engineUp.value = engineHealthy()
             // The engine may be (re)starting: give it a few seconds before asking for the stream
@@ -117,7 +118,11 @@ class MainViewModel(
         }
     }
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     fun stopPlayback() {
+        loadJob?.cancel()
+        loadJob = null
         stopSession()
         _uiState.value = MainUiState.Idle
     }

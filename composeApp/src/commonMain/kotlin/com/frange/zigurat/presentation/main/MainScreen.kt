@@ -49,7 +49,7 @@ private val FailRed = Color(0xFFFF5C6C)
 /** Centers text inside its line box so text and icons share the same optical center in rows. */
 private val CenteredLines = androidx.compose.ui.text.style.LineHeightStyle(
     alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
-    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
 )
 
 private val AppTypography = Typography().let { t ->
@@ -589,7 +589,7 @@ private fun MainScreenContent(
                     is MainUiState.Idle -> if (lostMessage != null) {
                         Text(lostMessage!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(24.dp))
                     } else EmptyPlayer()
-                    is MainUiState.Loading -> ConnectionOverlay(engineUp, true, elapsedSec, stats, reconnects)
+                    is MainUiState.Loading -> ConnectionOverlay(engineUp, true, elapsedSec, stats, reconnects, onCancel = { reconnects = 0; viewModel.stopPlayback() })
                     is MainUiState.Error -> Text(state.error.toUiText(), color = MaterialTheme.colorScheme.error)
                     is MainUiState.Playing -> {
                         key(state.streamUrl, bufferSeconds) {
@@ -607,7 +607,7 @@ private fun MainScreenContent(
                             )
                         }
                         if (!everRendered) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                            ConnectionOverlay(true, false, elapsedSec, stats, reconnects)
+                            ConnectionOverlay(true, false, elapsedSec, stats, reconnects, onCancel = { reconnects = 0; viewModel.stopPlayback() })
                         }
                     }
                 }
