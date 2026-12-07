@@ -909,7 +909,7 @@ private sealed interface SidebarRow {
 }
 
 @Composable
-private fun Sidebar(
+internal fun Sidebar(
     modifier: Modifier,
     expanded: Set<String>,
     onToggleSection: (String) -> Unit,
@@ -943,6 +943,10 @@ private fun Sidebar(
     val searching = query.isNotBlank()
     fun matches(i: StreamItem) = !searching || i.name.contains(query, true) || i.id.contains(query, true)
 
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    // While a whole group is being dragged every group is folded, so the list is short and all headers stay on screen
+    val draggingGroup = dragKey?.startsWith("h|g:") == true
+
     val rows: List<SidebarRow> = buildList {
         if (tab == 1) {
             recents.filter(::matches).forEach { add(SidebarRow.Channel("r|${it.id}", it, false, "")) }
@@ -952,7 +956,7 @@ private fun Sidebar(
             val flat = allGroups.isEmpty() && favs.isEmpty()
             fun section(key: String, title: String, items: List<StreamItem>, star: Boolean = false) {
                 if (items.isEmpty() && searching) return
-                val open = searching || key in expanded
+                val open = (searching || key in expanded) && !draggingGroup
                 add(SidebarRow.Header(key, title, items.size, open, star))
                 if (open) items.forEach { add(SidebarRow.Channel("$key|${it.id}", it, true, key)) }
             }
@@ -973,8 +977,7 @@ private fun Sidebar(
     val dropGroup by rememberUpdatedState(onDropGroup)
     val dropChannel by rememberUpdatedState(onDropChannel)
     val listState = rememberLazyListState()
-    var dragKey by remember { mutableStateOf<String?>(null) }
-    var dragDelta by remember { mutableFloatStateOf(0f) }
+    var pointerY by remember { mutableFloatStateOf(0f) }
     var dropTarget by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var scrollDir by remember { mutableIntStateOf(0) }
 
@@ -986,9 +989,12 @@ private fun Sidebar(
     fun recompute() {
         val k = dragKey ?: return
         val info = listState.layoutInfo
-        val me = info.visibleItemsInfo.firstOrNull { it.key == k } ?: return
-        val y = me.offset + me.size / 2f + dragDelta
-        val hit = info.visibleItemsInfo.firstOrNull { it.key != k && y >= it.offset && y < it.offset + it.size }
+        val y = pointerY
+        val others = info.visibleItemsInfo.filter { it.key != k }
+        // Past either end of the list the nearest row counts, so the drop never silently disappears
+        val hit = others.firstOrNull { y >= it.offset && y < it.offset + it.size }
+            ?: others.lastOrNull()?.takeIf { y >= it.offset + it.size }
+            ?: others.firstOrNull()?.takeIf { y < it.offset }
         dropTarget = if (k.startsWith("h|g:")) {
             // Dragging a whole group: it can only land before or after another group, never inside one.
             // Pointing at any row of group X means "before X" in the upper half of X's block, "after X" in the lower half.
@@ -1020,7 +1026,7 @@ private fun Sidebar(
     fun endDrag(commit: Boolean) {
         val k = dragKey
         val t = dropTarget
-        dragKey = null; dragDelta = 0f; dropTarget = null; scrollDir = 0
+        dragKey = null; pointerY = 0f; dropTarget = null; scrollDir = 0
         if (!commit || k == null || t == null) return
         val dragged = rowsNow.firstOrNull { rowKeyOf(it) == k } ?: return
         val target = rowsNow.firstOrNull { rowKeyOf(it) == t.first } ?: return
@@ -1065,7 +1071,7 @@ private fun Sidebar(
     // Auto-scroll while dragging near the top/bottom edge, keeping the dragged row under the pointer
     LaunchedEffect(scrollDir, dragKey) {
         while (dragKey != null && scrollDir != 0) {
-            dragDelta += listState.scrollBy(14f * scrollDir)
+            listState.scrollBy(14f * scrollDir)
             recompute()
             kotlinx.coroutines.delay(16)
         }
@@ -1148,13 +1154,20 @@ private fun Sidebar(
                         val rowMod = Modifier
                             .zIndex(if (isDragged) 1f else 0f)
                             .graphicsLayer {
-                                translationY = if (isDragged) dragDelta else 0f
+                                // The pointer's own position decides where the dragged row is drawn, whatever the list does underneath
+                                translationY = if (isDragged) {
+                                    val me = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == rk }
+                                    if (me != null) pointerY - (me.offset + me.size / 2f) else 0f
+                                } else 0f
                                 alpha = if (isDragged) 0.85f else 1f
                             }
                             .dragReorder(
                                 enabled = draggable, rowKey = rk,
-                                onStart = { dragKey = rk; dragDelta = 0f; recompute() },
-                                onMove = { dragDelta += it; recompute() },
+                                onStart = {
+                                    pointerY = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == rk }?.let { it.offset + it.size / 2f } ?: 0f
+                                    dragKey = rk; recompute()
+                                },
+                                onMove = { pointerY += it; recompute() },
                                 onEnd = { endDrag(it) }
                             )
                         Box(rowMod) {

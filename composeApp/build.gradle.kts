@@ -58,6 +58,14 @@ kotlin {
             implementation("androidx.media3:media3-common:1.4.1")
         }
 
+        val desktopTest by getting {
+            dependencies {
+                implementation(compose.desktop.uiTestJUnit4)
+                implementation(compose.desktop.currentOs)
+                implementation(kotlin("test"))
+            }
+        }
+
         val desktopMain by getting {
             dependencies {
                 implementation(compose.desktop.currentOs)
