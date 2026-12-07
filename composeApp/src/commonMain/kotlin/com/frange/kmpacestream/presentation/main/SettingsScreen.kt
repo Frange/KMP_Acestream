@@ -31,6 +31,9 @@ fun SettingsScreen(
     bufferSeconds: Int,
     autoBuffer: Boolean,
     onBuffer: (Int?, Boolean) -> Unit,
+    updateStatus: String,
+    checkingUpdate: Boolean,
+    onCheckUpdate: () -> Unit,
     warp: Boolean?,
     warnNoWarp: Boolean,
     onWarnNoWarp: (Boolean) -> Unit,
@@ -131,6 +134,8 @@ fun SettingsScreen(
 
             HorizontalDivider()
             Text(t("settings_about"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(enabled = !checkingUpdate, onClick = onCheckUpdate) { Text(t("update_check")) }
+            if (updateStatus.isNotBlank()) Text(updateStatus, fontSize = 12.sp, color = muted)
             Text("KMP Acestream ${AppInfo.VERSION}", fontSize = 12.sp, color = muted)
         }
     }

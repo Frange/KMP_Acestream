@@ -241,8 +241,28 @@ private fun MainScreenContent(
                 appliedCast = castEnabled
             }
         }
+        var updateStatus by remember { mutableStateOf("") }
+        var checkingUpdate by remember { mutableStateOf(false) }
+        suspend fun runUpdateCheck(manual: Boolean) {
+            checkingUpdate = true
+            when (val r = UpdateChecker.lookup()) {
+                is UpdateChecker.Result.Newer -> {
+                    if (manual) ignoredUpdate = ""
+                    if (manual || r.info.version != ignoredUpdate) { update = r.info; updateDialogOpen = true }
+                    if (manual) updateStatus = t("update_found", r.info.version)
+                }
+                UpdateChecker.Result.UpToDate -> if (manual) updateStatus = t("update_none", AppInfo.VERSION)
+                UpdateChecker.Result.Failed -> if (manual) updateStatus = t("update_failed")
+            }
+            checkingUpdate = false
+        }
+        val updateScope = rememberCoroutineScope()
+        // Look at start-up and again every few hours while the app stays open
         LaunchedEffect(Unit) {
-            update = UpdateChecker.check()?.takeIf { it.version != ignoredUpdate }
+            while (true) {
+                runUpdateCheck(manual = false)
+                kotlinx.coroutines.delay(4 * 3600_000L)
+            }
         }
 
         fun saveLibrary(list: List<StreamItem>) {
@@ -486,6 +506,8 @@ private fun MainScreenContent(
                 status = syncStatus, busy = syncBusy,
                 castEnabled = castEnabled, onCastEnabled = { castEnabled = it },
                 bufferSeconds = bufferSeconds, autoBuffer = autoBuffer,
+                updateStatus = updateStatus, checkingUpdate = checkingUpdate,
+                onCheckUpdate = { updateScope.launch { runUpdateCheck(manual = true) } },
                 warp = warp, warnNoWarp = warnNoWarp, onWarnNoWarp = { warnNoWarp = it },
                 onOpenWarp = { runCatching { uriHandler.openUri(WarpCheck.INFO_URL) } },
                 onBuffer = { secs, auto -> autoBuffer = auto; if (secs != null) bufferSeconds = secs },

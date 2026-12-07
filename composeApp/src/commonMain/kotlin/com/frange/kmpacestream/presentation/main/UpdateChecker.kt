@@ -37,29 +37,65 @@ object UpdateChecker {
         return false
     }
 
-    suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
+    /** Outcome of a lookup: a newer release, nothing newer, or no answer from GitHub. */
+    sealed class Result {
+        data class Newer(val info: UpdateInfo) : Result()
+        object UpToDate : Result()
+        object Failed : Result()
+    }
+
+    private fun assetUrl(tag: String): String? {
+        val key = platformKeyword()
+        return if (key.isEmpty()) null else "https://github.com/${AppInfo.REPO}/releases/download/$tag/KMP-Acestream-$key.${if (key == "android") "apk" else "zip"}"
+    }
+
+    /** GitHub's API allows few anonymous calls per IP (shared addresses such as WARP or a VPN hit it fast). */
+    private fun viaApi(): UpdateInfo? {
+        val conn = URL("https://api.github.com/repos/${AppInfo.REPO}/releases/latest").openConnection()
+        conn.connectTimeout = 6000
+        conn.readTimeout = 6000
+        conn.setRequestProperty("Accept", "application/vnd.github+json")
+        conn.setRequestProperty("User-Agent", "KMP-Acestream")
+        val body = conn.getInputStream().bufferedReader().use { it.readText() }
+        val o = Json.parseToJsonElement(body).jsonObject
+        fun str(k: String) = (o[k] as? JsonPrimitive)?.content.orEmpty()
+        val tag = str("tag_name")
+        if (tag.isBlank()) error("no tag")
+        val key = platformKeyword()
+        val asset = (o["assets"] as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .firstOrNull { key.isNotEmpty() && (it["name"] as? JsonPrimitive)?.content.orEmpty().lowercase().contains(key) }
+        return UpdateInfo(
+            version = tag.removePrefix("v"),
+            pageUrl = str("html_url"),
+            downloadUrl = (asset?.get("browser_download_url") as? JsonPrimitive)?.content ?: assetUrl(tag),
+            notes = str("body").take(400)
+        )
+    }
+
+    /** Fallback without the API: /releases/latest redirects to /releases/tag/<tag>. */
+    private fun viaRedirect(): UpdateInfo? {
+        val c = URL("https://github.com/${AppInfo.REPO}/releases/latest").openConnection() as java.net.HttpURLConnection
+        c.instanceFollowRedirects = false
+        c.connectTimeout = 6000
+        c.readTimeout = 6000
+        c.setRequestProperty("User-Agent", "KMP-Acestream")
         try {
-            val conn = URL("https://api.github.com/repos/${AppInfo.REPO}/releases/latest").openConnection()
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
-            val body = conn.getInputStream().bufferedReader().use { it.readText() }
-            val o = Json.parseToJsonElement(body).jsonObject
-            fun str(k: String) = (o[k] as? JsonPrimitive)?.content.orEmpty()
-            val tag = str("tag_name")
-            if (tag.isBlank() || !isNewer(tag, AppInfo.VERSION)) return@withContext null
-            val key = platformKeyword()
-            val asset = (o["assets"] as? JsonArray).orEmpty()
-                .mapNotNull { it as? JsonObject }
-                .firstOrNull { key.isNotEmpty() && (it["name"] as? JsonPrimitive)?.content.orEmpty().lowercase().contains(key) }
-            UpdateInfo(
-                version = tag.removePrefix("v"),
-                pageUrl = str("html_url"),
-                downloadUrl = (asset?.get("browser_download_url") as? JsonPrimitive)?.content,
-                notes = str("body").take(400)
-            )
-        } catch (_: Exception) {
-            null
+            val loc = c.getHeaderField("Location") ?: error("no redirect")
+            val tag = loc.substringAfterLast("/tag/", "").substringBefore('?').trim()
+            if (tag.isBlank()) error("no tag")
+            return UpdateInfo(tag.removePrefix("v"), "https://github.com/${AppInfo.REPO}/releases/tag/$tag", assetUrl(tag), "")
+        } finally {
+            c.disconnect()
         }
     }
+
+    suspend fun lookup(): Result = withContext(Dispatchers.IO) {
+        val info = try { viaApi() } catch (_: Exception) {
+            try { viaRedirect() } catch (_: Exception) { null }
+        } ?: return@withContext Result.Failed
+        if (isNewer(info.version, AppInfo.VERSION)) Result.Newer(info) else Result.UpToDate
+    }
+
+    suspend fun check(): UpdateInfo? = (lookup() as? Result.Newer)?.info
 }
