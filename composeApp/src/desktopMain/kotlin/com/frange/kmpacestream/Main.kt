@@ -177,8 +177,16 @@ fun main(args: Array<String>) {
     if (!SingleInstance.becomePrimary()) {
         if (SingleInstance.forwardToPrimary(launchLink)) {
             println("LOG-URI: Ya hay una instancia abierta; enlace reenviado.")
-            kotlin.system.exitProcess(0)
+        } else {
+            // Another copy holds the lock but does not answer: it is probably stuck. Say so instead of exiting silently.
+            javax.swing.JOptionPane.showMessageDialog(
+                null,
+                com.frange.kmpacestream.presentation.main.t("already_running"),
+                "KMP Acestream",
+                javax.swing.JOptionPane.WARNING_MESSAGE
+            )
         }
+        kotlin.system.exitProcess(0)
     }
 
     registerWindowsProtocol()

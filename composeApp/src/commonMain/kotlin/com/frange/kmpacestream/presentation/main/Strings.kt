@@ -3,6 +3,7 @@ package com.frange.kmpacestream.presentation.main
 // Generated translation tables. Spanish is the default and the fallback language.
 
 internal val stringsEs: Map<String, String> = mapOf(
+    "already_running" to "KMP Acestream ya está abierto pero no responde. Ciérralo desde el Administrador de tareas (KMP Acestream y outpace) y vuelve a abrirlo.",
     "close" to "Cerrar",
     "save" to "Guardar",
     "cancel" to "Cancelar",
@@ -167,6 +168,7 @@ internal val stringsEs: Map<String, String> = mapOf(
 )
 
 internal val stringsEn: Map<String, String> = mapOf(
+    "already_running" to "KMP Acestream is already open but not responding. Close it from Task Manager (KMP Acestream and outpace) and open it again.",
     "close" to "Close",
     "save" to "Save",
     "cancel" to "Cancel",
@@ -331,6 +333,7 @@ internal val stringsEn: Map<String, String> = mapOf(
 )
 
 internal val stringsFr: Map<String, String> = mapOf(
+    "already_running" to "KMP Acestream est déjà ouvert mais ne répond pas. Fermez-le depuis le Gestionnaire des tâches (KMP Acestream et outpace) puis rouvrez-le.",
     "close" to "Fermer",
     "save" to "Enregistrer",
     "cancel" to "Annuler",
@@ -495,6 +498,7 @@ internal val stringsFr: Map<String, String> = mapOf(
 )
 
 internal val stringsDe: Map<String, String> = mapOf(
+    "already_running" to "KMP Acestream ist bereits geöffnet, reagiert aber nicht. Beende es im Task-Manager (KMP Acestream und outpace) und starte es neu.",
     "close" to "Schließen",
     "save" to "Speichern",
     "cancel" to "Abbrechen",
@@ -659,6 +663,7 @@ internal val stringsDe: Map<String, String> = mapOf(
 )
 
 internal val stringsIt: Map<String, String> = mapOf(
+    "already_running" to "KMP Acestream è già aperto ma non risponde. Chiudilo da Gestione attività (KMP Acestream e outpace) e riaprilo.",
     "close" to "Chiudi",
     "save" to "Salva",
     "cancel" to "Annulla",
@@ -823,6 +828,7 @@ internal val stringsIt: Map<String, String> = mapOf(
 )
 
 internal val stringsPt: Map<String, String> = mapOf(
+    "already_running" to "O KMP Acestream já está aberto mas não responde. Feche-o pelo Gerenciador de Tarefas (KMP Acestream e outpace) e abra de novo.",
     "close" to "Fechar",
     "save" to "Guardar",
     "cancel" to "Cancelar",
