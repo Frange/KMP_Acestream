@@ -32,6 +32,14 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Download the Outpace engine (verified against its checksums)
+        shell: bash
+        run: python scripts/fetch-engine.py ${{ matrix.name }}
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build app folder
@@ -62,6 +70,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Download the Outpace engine (verified against its checksums)
+        shell: bash
+        run: python scripts/fetch-engine.py android
 
       - uses: gradle/actions/setup-gradle@v4
 

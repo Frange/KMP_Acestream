@@ -16,3 +16,9 @@ captures
 !*.xcodeproj/project.xcworkspace/
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
+
+# Outpace engine binaries: downloaded by scripts/fetch-engine.py (version in engine/VERSION)
+composeApp/src/desktopMain/resources/macos-arm64/
+composeApp/src/desktopMain/resources/macos-x64/
+composeApp/src/desktopMain/resources/windows-x64/
+composeApp/src/androidMain/jniLibs/

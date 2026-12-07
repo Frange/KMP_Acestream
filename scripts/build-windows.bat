@@ -18,6 +18,8 @@ if not defined JAVA_HOME (
 )
 echo Usando JAVA_HOME=%JAVA_HOME%
 
+python scripts\fetch-engine.py windows
+if errorlevel 1 exit /b 1
 call gradlew.bat :composeApp:createDistributable
 if errorlevel 1 exit /b 1
 

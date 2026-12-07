@@ -7,20 +7,16 @@ Playback is powered by the open-source [Outpace engine](https://github.com/outpa
 ## Features
 
 - Play content from a 40-character content ID or an `acestream://` link.
-- Live timeline with rewind, ±10 s skip and a one-click return to the live edge.
 - Import channel lists from JSON, M3U or plain text with links (paste or clipboard).
 - Channel groups: create, rename, delete, reorder, and assign channels. Favorites and recent channels.
 - Volume up to 150 %, full-screen playback, Picture-in-Picture on Android.
 - Automatic reconnection (up to three attempts) when a stream drops, and channel logos when the list provides them.
-- Each link shows a green tick once it has played, or a red cross with its number of failures.
 - Two channels at once: add a second channel from the list with the `+` button; each pane has its own close button, and the second one starts muted.
 - Playback buffer indicator (buffer, network margin, stall count) with a configurable or automatic buffer size.
 - Cast to a DLNA/UPnP smart TV, choosing video 1, video 2 or both (two TVs) in split view (opt-in in Settings; it makes the engine listen on the local network without authentication, so enable it only on trusted networks).
-- Duplicate channels (same ID) are merged automatically.
 - Interface in Spanish (default), English, French, German, Italian and Portuguese.
 - Update notice with one-tap download (installed directly on Android).
 - `acestream://` links open the app on Android, macOS and Windows.
-- Export the library as JSON, and optionally share it across devices through a small [list server](server/README.md) on your home network (for example a Raspberry Pi).
 
 ## Downloads
 
@@ -40,7 +36,9 @@ On macOS and Windows, [VLC](https://www.videolan.org/) (64-bit) must be installe
 
 ## Building from source
 
-Requirements: **JDK 21** (Gradle fails on newer JDKs such as 26).
+Requirements: **JDK 21** (Gradle fails on newer JDKs such as 26) and **Python 3** (used to download the engine).
+
+The Outpace engine is not stored in this repository: `scripts/fetch-engine.py` downloads the official binaries for the version in [`engine/VERSION`](engine/VERSION) and checks their SHA-256 before use. The macOS and Windows scripts run it for you; for Android run `python3 scripts/fetch-engine.py android` once before `assembleDebug`.
 
 | Platform | Command | Output |
 |---|---|---|
@@ -71,13 +69,11 @@ The application ships no channels, playlists or other content.
 
 ### Outpace engine
 
-The app bundles unmodified binaries of **Outpace engine v1.5.1**, which implements a subset of the Ace Stream HTTP API. It is started as a separate local process listening on `127.0.0.1:6878`.
+The packages contain the **unmodified official binaries** of **Outpace engine** (the version is pinned in [`engine/VERSION`](engine/VERSION), currently v1.5.1), which implements a subset of the Ace Stream HTTP API. It is started as a separate local process listening on `127.0.0.1:6878`. The binaries are not kept in this repository: the build downloads them from the project's official release and verifies their SHA-256 checksums (`scripts/fetch-engine.py`).
 
-- Source code: <https://github.com/outpace-stream/outpace-engine>
+- Source code of the bundled version: <https://github.com/outpace-stream/outpace-engine/tree/v1.5.1>
 - License: **GNU Affero General Public License v3.0** (full text in [`composeApp/src/desktopMain/resources/LICENSE-outpace-AGPL-3.0`](composeApp/src/desktopMain/resources/LICENSE-outpace-AGPL-3.0))
-- Bundled binaries:
-  - macOS and Windows: `composeApp/src/desktopMain/resources/`
-  - Android: `composeApp/src/androidMain/jniLibs/<abi>/liboutpace.so`
+- Updating the engine: change the number in `engine/VERSION` and publish a new release.
 
 ### Other components
 

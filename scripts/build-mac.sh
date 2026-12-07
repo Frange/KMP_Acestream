@@ -18,6 +18,7 @@ fi
 export JAVA_HOME
 echo "Usando JAVA_HOME=$JAVA_HOME"
 
+python3 scripts/fetch-engine.py macos || exit 1
 ./gradlew :composeApp:createDistributable
 
 echo
