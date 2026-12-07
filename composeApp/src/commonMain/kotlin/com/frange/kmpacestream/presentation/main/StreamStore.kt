@@ -20,9 +20,7 @@ data class UiPrefs(
     val language: String = "es",
     /** Seconds of video the player keeps in hand; "auto" raises it when playback keeps stalling. */
     val bufferSeconds: Int = 3,
-    val autoBuffer: Boolean = true,
-    /** Ask for confirmation before playing while Cloudflare WARP is off. */
-    val warnNoWarp: Boolean = false
+    val autoBuffer: Boolean = true
 )
 
 /** Local persistence for the channel library (favorites.json) and recents (recents.json). */

@@ -177,16 +177,6 @@ private fun MainScreenContent(
         var autoBuffer by remember { mutableStateOf(initialUi.autoBuffer) }
         // While true, the next channel tapped in the list becomes video 2 instead of replacing video 1
         var pickingSecond by remember { mutableStateOf(false) }
-        var warnNoWarp by remember { mutableStateOf(initialUi.warnNoWarp) }
-        var warp by remember { mutableStateOf<Boolean?>(null) }
-        var pendingPlay by remember { mutableStateOf<Pair<String, String?>?>(null) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                warp = WarpCheck.isOn()
-                kotlinx.coroutines.delay(60_000)
-            }
-        }
-        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
         var health by remember { mutableStateOf(PlayerHealth()) }
         val stallTimes = remember { mutableListOf<Long>() }
         LaunchedEffect(health.stalls) {
@@ -229,9 +219,9 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, warnNoWarp) {
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer) {
             StreamFavoritesManager.saveUi(
-                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, warnNoWarp)
+                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer)
             )
         }
         LaunchedEffect(language) { I18n.lang = language }
@@ -510,8 +500,6 @@ private fun MainScreenContent(
                 bufferSeconds = bufferSeconds, autoBuffer = autoBuffer,
                 updateStatus = updateStatus, checkingUpdate = checkingUpdate,
                 onCheckUpdate = { updateScope.launch { runUpdateCheck(manual = true) } },
-                warp = warp, warnNoWarp = warnNoWarp, onWarnNoWarp = { warnNoWarp = it },
-                onOpenWarp = { runCatching { uriHandler.openUri(WarpCheck.INFO_URL) } },
                 onBuffer = { secs, auto -> autoBuffer = auto; if (secs != null) bufferSeconds = secs },
                 language = language, onLanguage = { language = it },
                 onDownload = { syncDown(manual = true) },
@@ -696,14 +684,12 @@ private fun MainScreenContent(
                 query = query, onQuery = { query = it },
                 canAddSecond = playing,
                 onAddSecond = { viewModel.playSecondary(it.id) },
-                warp = warp,
-                onOpenWarp = { runCatching { uriHandler.openUri(WarpCheck.INFO_URL) } },
                 pickingSecond = pickingSecond,
                 onPlay = {
                     if (pickingSecond && playing && it.id != currentId) { viewModel.playSecondary(it.id); pickingSecond = false }
-                    else if (warnNoWarp && warp == false) pendingPlay = it.id to it.name else { play(it.id, it.name); quickInput = "" }
+                    else { play(it.id, it.name); quickInput = "" }
                 },
-                onPlayQuick = { if (warnNoWarp && warp == false) pendingPlay = quickInput to null else play(quickInput) },
+                onPlayQuick = { play(quickInput) },
                 onToggleFavorite = ::toggleFavorite,
                 onEdit = { toEdit = it; editName = it.name; editId = it.id; editGroup = it.group },
                 onCopy = { copy(it.id) },
@@ -767,21 +753,6 @@ private fun MainScreenContent(
                     Row {
                         TextButton(onClick = { ignoredUpdate = u.version; update = null }) { Text(t("update_skip")) }
                         TextButton(onClick = { updateDialogOpen = false }) { Text(t("update_later")) }
-                    }
-                }
-            )
-        }
-
-        pendingPlay?.let { (pid, pname) ->
-            AlertDialog(
-                onDismissRequest = { pendingPlay = null },
-                title = { Text(t("warp_off_title")) },
-                text = { Text(t("warp_off_body")) },
-                confirmButton = { Button(onClick = { pendingPlay = null; play(pid, pname); quickInput = "" }) { Text(t("warp_play_anyway")) } },
-                dismissButton = {
-                    Row {
-                        TextButton(onClick = { pendingPlay = null; runCatching { uriHandler.openUri(WarpCheck.INFO_URL) } }) { Text(t("warp_open")) }
-                        TextButton(onClick = { pendingPlay = null }) { Text(t("cancel")) }
                     }
                 }
             )
@@ -914,8 +885,6 @@ private fun Sidebar(
     onPlay: (StreamItem) -> Unit,
     onPlayQuick: () -> Unit,
     pickingSecond: Boolean,
-    warp: Boolean?,
-    onOpenWarp: () -> Unit,
     onToggleFavorite: (StreamItem) -> Unit,
     onEdit: (StreamItem) -> Unit,
     onCopy: (StreamItem) -> Unit,
@@ -1194,12 +1163,6 @@ private fun Sidebar(
                 Text(
                     t("channels_n", library.size), fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).weight(1f)
-                )
-                Text(
-                    when (warp) { true -> t("warp_on"); false -> t("warp_off"); null -> t("warp_unknown") },
-                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                    color = when (warp) { true -> VerifiedGreen; false -> FailRed; null -> MaterialTheme.colorScheme.onSurfaceVariant },
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onOpenWarp).padding(horizontal = 8.dp, vertical = 4.dp)
                 )
                 Text(
                     t("settings"), fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
