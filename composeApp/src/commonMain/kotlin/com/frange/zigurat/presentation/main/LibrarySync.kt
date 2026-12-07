@@ -67,5 +67,16 @@ object LibrarySync {
         emptyList()
     }
 
+    /** When the list was uploaded (epoch ms), or null for lists saved by versions that did not record it. */
+    fun updatedAt(json: String): Long? = try {
+        (Json.parseToJsonElement(json).jsonObject["updated"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Date and time in the device's own format and time zone, e.g. "07/12/2026 18:32". */
+    fun formatDate(ms: Long): String =
+        if (ms <= 0) "" else java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
+
     fun fingerprint(json: String): String = json.hashCode().toString() + ":" + json.length
 }

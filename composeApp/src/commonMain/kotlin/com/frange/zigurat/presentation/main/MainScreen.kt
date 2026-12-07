@@ -178,6 +178,7 @@ private fun MainScreenContent(
         var autoSync by remember { mutableStateOf(initialUi.autoSync) }
         var lastRemoteHash by remember { mutableStateOf(initialUi.lastRemoteHash) }
         var syncStatus by remember { mutableStateOf("") }
+        var remoteUpdatedAt by remember { mutableStateOf(initialUi.remoteUpdatedAt) }
         var syncBusy by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
         var castEnabled by remember { mutableStateOf(initialUi.castEnabled) }
@@ -229,9 +230,9 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer) {
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt) {
             StreamFavoritesManager.saveUi(
-                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer)
+                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt)
             )
         }
         LaunchedEffect(language) { I18n.lang = language }
@@ -283,9 +284,16 @@ private fun MainScreenContent(
             StreamFavoritesManager.saveRecents(recents)
         }
 
-        val allGroups = (extraGroups + library.map { it.group }.filter { it.isNotBlank() })
-            .distinctBy { it.lowercase() }
-            .filter { g -> library.any { it.group == g } }
+        // Read through a State on purpose: the functions below are handed to the UI by reference and
+        // must always see the CURRENT order. A plain val was frozen at its first value inside them,
+        // so every reorder after the first one was applied to the original order.
+        val allGroups by remember {
+            derivedStateOf {
+                (extraGroups + library.map { it.group }.filter { it.isNotBlank() })
+                    .distinctBy { it.lowercase() }
+                    .filter { g -> library.any { it.group == g } }
+            }
+        }
 
         fun saveExtraGroups(list: List<String>) {
             extraGroups = list.distinct()
@@ -407,6 +415,8 @@ private fun MainScreenContent(
             return items.size
         }
 
+        fun dateSuffix(ms: Long) = if (ms > 0) " · " + LibrarySync.formatDate(ms) else ""
+
         fun syncDown(manual: Boolean) {
             if (syncBusy) return
             syncBusy = true
@@ -418,13 +428,15 @@ private fun MainScreenContent(
                     if (manual) syncStatus = "✕ No se pudo conectar con ${LibrarySync.urlFor(serverHost)}"
                 } else {
                     val fp = LibrarySync.fingerprint(body)
+                    // Always note how old the server's list is, even when there is nothing new to apply
+                    remoteUpdatedAt = LibrarySync.updatedAt(body) ?: 0L
                     if (!manual && fp == lastRemoteHash) {
                         // nothing new on the server
                     } else {
                         val n = applyRemote(body)
                         if (n > 0) {
                             lastRemoteHash = fp
-                            syncStatus = t("sync_updated", n)
+                            syncStatus = t("sync_updated", n) + dateSuffix(remoteUpdatedAt)
                         } else if (manual) syncStatus = "✕ El servidor no tiene ningún canal"
                     }
                 }
@@ -436,11 +448,13 @@ private fun MainScreenContent(
             if (syncBusy) return
             syncBusy = true
             scope.launch {
-                val json = StreamExporter.toJson(library, allGroups)
+                val now = System.currentTimeMillis()
+                val json = StreamExporter.toJson(library, allGroups, updatedAt = now)
                 val r = LibrarySync.push(serverHost, json)
                 if (r.isSuccess) {
                     lastRemoteHash = LibrarySync.fingerprint(json)
-                    syncStatus = t("sync_uploaded", library.size)
+                    remoteUpdatedAt = now
+                    syncStatus = t("sync_uploaded", library.size) + dateSuffix(now)
                 } else if (!quiet) {
                     syncStatus = t("sync_upload_fail", r.exceptionOrNull()?.message ?: t("no_response"))
                 }
@@ -505,7 +519,7 @@ private fun MainScreenContent(
             SettingsScreen(
                 host = serverHost, onHost = { serverHost = it },
                 autoSync = autoSync, onAutoSync = { autoSync = it },
-                status = syncStatus, busy = syncBusy,
+                status = syncStatus, busy = syncBusy, remoteUpdatedAt = remoteUpdatedAt,
                 castEnabled = castEnabled, onCastEnabled = { castEnabled = it },
                 bufferSeconds = bufferSeconds, autoBuffer = autoBuffer,
                 updateStatus = updateStatus, checkingUpdate = checkingUpdate,
@@ -746,7 +760,8 @@ private fun MainScreenContent(
                 },
                 onImport = { showImport = true },
                 onExport = { showExport = true },
-                onSettings = { showSettings = true }
+                onSettings = { showSettings = true },
+                serverDate = if (LibrarySync.urlFor(serverHost) != null) LibrarySync.formatDate(remoteUpdatedAt) else ""
             )
         }
 
@@ -938,7 +953,9 @@ internal fun Sidebar(
     onDelete: (StreamItem) -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    /** When the server's list was last uploaded, already formatted; blank when unknown. */
+    serverDate: String = ""
 ) {
     val searching = query.isNotBlank()
     fun matches(i: StreamItem) = !searching || i.name.contains(query, true) || i.id.contains(query, true)
@@ -974,8 +991,8 @@ internal fun Sidebar(
     val rowsNow by rememberUpdatedState(rows)
     val libraryNow by rememberUpdatedState(library)
     val groupsNow by rememberUpdatedState(allGroups)
-    val dropGroup by rememberUpdatedState(onDropGroup)
-    val dropChannel by rememberUpdatedState(onDropChannel)
+    val dropGroup by remember { mutableStateOf(onDropGroup, referentialEqualityPolicy()) }.apply { value = onDropGroup }
+    val dropChannel by remember { mutableStateOf(onDropChannel, referentialEqualityPolicy()) }.apply { value = onDropChannel }
     val listState = rememberLazyListState()
     var pointerY by remember { mutableFloatStateOf(0f) }
     var dropTarget by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -1239,6 +1256,10 @@ internal fun Sidebar(
                 }
             }
 
+            if (serverDate.isNotBlank()) Text(
+                t("server_list_date", serverDate), fontSize = 11.sp, maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)
+            )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     t("channels_n", library.size), fontSize = 11.sp,

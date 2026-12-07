@@ -2,7 +2,9 @@ package com.frange.zigurat.presentation.main
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -198,4 +200,56 @@ class SidebarDragTest {
             result = order.value
         }
     }
+
+    /**
+     * Same wiring as the real screen: the group list is derived inside the composable and the drop
+     * handler is a local function passed by reference. Several drags in a row must all apply.
+     */
+    @Test fun sequentialDragsWiredLikeTheScreen() {
+        val seen = mutableListOf<List<String>>()
+        runComposeUiTest {
+            setContent { MaterialTheme { ScreenLikeHost(library, groups0) { seen += it } } }
+            waitForIdle()
+            fun step(name: String, dy: Float, expect: List<String>) {
+                onNodeWithText(name).performMouseInput { moveTo(center); press() }
+                waitForIdle()
+                repeat(12) { onNodeWithText(name).performMouseInput { moveBy(Offset(0f, dy / 12)) }; waitForIdle() }
+                onNodeWithText(name).performMouseInput { release() }
+                waitForIdle()
+                assertEquals(expect, seen.lastOrNull(), "after dragging $name by $dy")
+            }
+            step("AAA", 100f, listOf("BBB", "CCC", "AAA", "DDD"))
+            step("DDD", -100f, listOf("BBB", "DDD", "CCC", "AAA"))
+            step("BBB", 120f, listOf("DDD", "CCC", "BBB", "AAA"))
+            step("AAA", -150f, listOf("AAA", "DDD", "CCC", "BBB"))
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun ScreenLikeHost(library: List<StreamItem>, initial: List<String>, onOrder: (List<String>) -> Unit) {
+    var extraGroups by androidx.compose.runtime.remember { mutableStateOf(initial) }
+    val allGroups = (extraGroups + library.map { it.group }.filter { it.isNotBlank() })
+        .distinctBy { it.lowercase() }
+        .filter { g -> library.any { it.group == g } }
+
+    fun moveGroupTo(name: String, index: Int) {
+        val l = allGroups.toMutableList()
+        if (!l.remove(name)) return
+        l.add(index.coerceIn(0, l.size), name)
+        extraGroups = l.distinct()
+        onOrder(extraGroups)
+    }
+
+    Sidebar(
+        modifier = Modifier.fillMaxSize(), expanded = emptySet(), onToggleSection = {}, onMoveGroup = { _, _ -> },
+        onDropGroup = ::moveGroupTo,
+        onDropChannel = { _, _, _, _ -> }, onPinGroup = {},
+        library = library, recents = emptyList(), allGroups = allGroups,
+        onManageGroups = {}, currentId = null, quickInput = "", onQuickInput = {},
+        tab = 0, onTab = {}, query = "", onQuery = {},
+        canAddSecond = false, onAddSecond = {}, onPlay = {}, onPlayQuick = {},
+        pickingSecond = false, onToggleFavorite = {}, onEdit = {}, onCopy = {},
+        onUngroup = {}, onDelete = {}, onImport = {}, onExport = {}, onSettings = {}
+    )
 }

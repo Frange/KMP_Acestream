@@ -151,8 +151,15 @@ composeExtension.desktop {
             appResourcesRootDir.set(project.layout.projectDirectory.dir("src/desktopMain/resources"))
 
             // Configuración del protocolo URL Scheme para macOS
+            windows {
+                iconFile.set(project.file("icons/icon.ico"))
+            }
+            linux {
+                iconFile.set(project.file("icons/icon.png"))
+            }
             macOS {
                 bundleID = "com.frange.zigurat.app"
+                iconFile.set(project.file("icons/icon.icns"))
                 infoPlist {
                     extraKeysRawXml = """
                         <key>CFBundleURLTypes</key>

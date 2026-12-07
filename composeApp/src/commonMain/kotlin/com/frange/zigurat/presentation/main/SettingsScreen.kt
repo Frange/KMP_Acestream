@@ -25,6 +25,7 @@ fun SettingsScreen(
     onAutoSync: (Boolean) -> Unit,
     status: String,
     busy: Boolean,
+    remoteUpdatedAt: Long,
     castEnabled: Boolean,
     onCastEnabled: (Boolean) -> Unit,
     language: String,
@@ -113,6 +114,7 @@ fun SettingsScreen(
                     Text(t("settings_upload"))
                 }
             }
+            if (remoteUpdatedAt > 0) Text(t("server_list_date", LibrarySync.formatDate(remoteUpdatedAt)), fontSize = 12.sp, color = muted)
             if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = if (status.startsWith("✕")) MaterialTheme.colorScheme.error else muted)
 
             HorizontalDivider()

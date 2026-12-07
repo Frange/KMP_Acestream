@@ -20,7 +20,9 @@ data class UiPrefs(
     val language: String = "es",
     /** Seconds of video the player keeps in hand; "auto" raises it when playback keeps stalling. */
     val bufferSeconds: Int = 3,
-    val autoBuffer: Boolean = true
+    val autoBuffer: Boolean = true,
+    /** When the server's list was last uploaded (epoch ms); 0 while unknown. */
+    val remoteUpdatedAt: Long = 0
 )
 
 /** Local persistence for the channel library (favorites.json) and recents (recents.json). */

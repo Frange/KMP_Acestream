@@ -16,12 +16,14 @@ import kotlinx.serialization.json.put
 object StreamExporter {
     private val pretty = Json { prettyPrint = true }
 
-    fun toJson(library: List<StreamItem>, groupOrder: List<String>): String {
+    fun toJson(library: List<StreamItem>, groupOrder: List<String>, updatedAt: Long? = null): String {
         val ordered = groupOrder.flatMap { g -> library.filter { it.group == g } } +
             library.filter { it.group.isBlank() || it.group !in groupOrder }
         val root: JsonObject = buildJsonObject {
             put("app", "Zigurat Player")
             put("version", 1)
+            // When the list was last uploaded to the home server (epoch milliseconds)
+            if (updatedAt != null) put("updated", updatedAt)
             put("groups", JsonArray(groupOrder.map { JsonPrimitive(it) }))
             put("channels", buildJsonArray {
                 ordered.distinctBy { it.id }.forEach { c ->

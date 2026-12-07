@@ -1,5 +1,6 @@
 package com.frange.zigurat
 
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -300,10 +301,21 @@ fun main(args: Array<String>) {
                 }
         }
 
+        val appIcon = androidx.compose.runtime.remember {
+            runCatching {
+                Thread.currentThread().contextClassLoader.getResourceAsStream("icon.png")!!.use {
+                    androidx.compose.ui.graphics.painter.BitmapPainter(
+                        org.jetbrains.skia.Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap()
+                    )
+                }
+            }.getOrNull()
+        }
+
         Window(
             onCloseRequest = ::exitApplication,
             state = windowState,
             title = "Zigurat Player",
+            icon = appIcon,
             onPreviewKeyEvent = { e ->
                 if (e.type == KeyEventType.KeyDown && playerFullscreen && e.key == Key.Escape) {
                     setPlayerFullscreen(false); true
