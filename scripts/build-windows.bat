@@ -1,6 +1,6 @@
 @echo off
-REM Compila KMP Acestream en Windows. Ejecutar desde CMD:  scripts\build-windows.bat
-REM Resultado: dist\main\app\KMP Acestream\KMP Acestream.exe
+REM Compila Zigurat Player en Windows. Ejecutar desde CMD:  scripts\build-windows.bat
+REM Resultado: dist\main\app\Zigurat Player\Zigurat Player.exe
 setlocal enabledelayedexpansion
 cd /d "%~dp0\.."
 
@@ -22,5 +22,5 @@ call gradlew.bat :composeApp:createDistributable
 if errorlevel 1 exit /b 1
 
 echo.
-echo Listo: dist\main\app\KMP Acestream\KMP Acestream.exe
-if /i "%~1"=="run" start "" "dist\main\app\KMP Acestream\KMP Acestream.exe"
+echo Listo: dist\main\app\Zigurat Player\Zigurat Player.exe
+if /i "%~1"=="run" start "" "dist\main\app\Zigurat Player\Zigurat Player.exe"

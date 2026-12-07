@@ -56,7 +56,7 @@ fun ExportDialog(json: String, channelCount: Int, groupCount: Int, onDismiss: ()
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { saveFile("kmp-acestream-lista.json", json) }) { Text(t("save_file")) }
+                    Button(onClick = { saveFile("zigurat-player-lista.json", json) }) { Text(t("save_file")) }
                     OutlinedButton(onClick = { clipboard.setText(AnnotatedString(json)); copied = true }) {
                         Text(if (copied) t("copied") else t("copy"))
                     }

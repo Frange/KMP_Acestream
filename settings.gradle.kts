@@ -1,4 +1,4 @@
-rootProject.name = "KMP-Acestream"
+rootProject.name = "Zigurat-Player"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

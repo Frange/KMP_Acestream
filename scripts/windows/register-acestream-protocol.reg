@@ -1,10 +1,10 @@
 Windows Registry Editor Version 5.00
 
-; Manual alternative for linking acestream:// links to KMP Acestream on Windows.
+; Manual alternative for linking acestream:// links to Zigurat Player on Windows.
 ; The app already does this by itself every time it starts, using the real location of its .exe,
 ; so this file is only needed if that automatic registration did not work.
 ;
-; BEFORE USING IT: change both paths below to the folder where you extracted KMP Acestream.
+; BEFORE USING IT: change both paths below to the folder where you extracted Zigurat Player.
 ; The first two lines remove any previous acestream:// registration (for example the one left by the
 ; official Ace Stream player); the rest registers this app for the current user only (no admin needed).
 
@@ -12,15 +12,15 @@ Windows Registry Editor Version 5.00
 [-HKEY_CURRENT_USER\Software\Classes\acestream]
 
 [HKEY_CURRENT_USER\Software\Classes\acestream]
-@="URL:KMP Acestream Protocol"
+@="URL:Zigurat Player Protocol"
 "URL Protocol"=""
 
 [HKEY_CURRENT_USER\Software\Classes\acestream\DefaultIcon]
-@="C:\\KMP Acestream\\KMP Acestream.exe,0"
+@="C:\\Zigurat Player\\Zigurat Player.exe,0"
 
 [HKEY_CURRENT_USER\Software\Classes\acestream\shell]
 
 [HKEY_CURRENT_USER\Software\Classes\acestream\shell\open]
 
 [HKEY_CURRENT_USER\Software\Classes\acestream\shell\open\command]
-@="\"C:\\KMP Acestream\\KMP Acestream.exe\" \"%1\""
+@="\"C:\\Zigurat Player\\Zigurat Player.exe\" \"%1\""

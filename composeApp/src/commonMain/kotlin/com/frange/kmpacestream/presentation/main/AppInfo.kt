@@ -2,8 +2,8 @@ package com.frange.kmpacestream.presentation.main
 
 object AppInfo {
     /** Keep in sync with the release tag (without the leading "v"). */
-    const val VERSION = "0.9.6"
-    const val REPO = "Frange/KMP_Acestream"
+    const val VERSION = "0.9.7"
+    const val REPO = "Frange/Zigurat-Player"
 }
 
 internal val IsAndroid: Boolean =

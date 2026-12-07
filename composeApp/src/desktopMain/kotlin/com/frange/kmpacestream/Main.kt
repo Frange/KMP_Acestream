@@ -130,7 +130,7 @@ fun startAceStreamEngine() {
         }
         exe.setExecutable(true)
         killStaleEngines(exe)
-        val logFile = File(System.getProperty("java.io.tmpdir"), "kmp-acestream-outpace.log")
+        val logFile = File(System.getProperty("java.io.tmpdir"), "zigurat-player-outpace.log")
         val pb = ProcessBuilder(exe.absolutePath, "serve")
             .redirectErrorStream(true)
             .redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
@@ -182,7 +182,7 @@ fun main(args: Array<String>) {
             javax.swing.JOptionPane.showMessageDialog(
                 null,
                 com.frange.kmpacestream.presentation.main.t("already_running"),
-                "KMP Acestream",
+                "Zigurat Player",
                 javax.swing.JOptionPane.WARNING_MESSAGE
             )
         }
@@ -302,7 +302,7 @@ fun main(args: Array<String>) {
         Window(
             onCloseRequest = ::exitApplication,
             state = windowState,
-            title = "KMP Acestream",
+            title = "Zigurat Player",
             onPreviewKeyEvent = { e ->
                 if (e.type == KeyEventType.KeyDown && playerFullscreen && e.key == Key.Escape) {
                     setPlayerFullscreen(false); true

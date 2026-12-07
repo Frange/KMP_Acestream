@@ -3,7 +3,7 @@ package com.frange.kmpacestream.presentation.main
 // Generated translation tables. Spanish is the default and the fallback language.
 
 internal val stringsEs: Map<String, String> = mapOf(
-    "already_running" to "KMP Acestream ya está abierto pero no responde. Ciérralo desde el Administrador de tareas (KMP Acestream y outpace) y vuelve a abrirlo.",
+    "already_running" to "Zigurat Player ya está abierto pero no responde. Ciérralo desde el Administrador de tareas (Zigurat Player y outpace) y vuelve a abrirlo.",
     "close" to "Cerrar",
     "save" to "Guardar",
     "cancel" to "Cancelar",
@@ -146,7 +146,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "cast_playing" to "Enviando: {0}",
     "cast_stop" to "Detener",
     "cast_send" to "Enviar",
-    "toast_allow_install" to "Permite instalar apps desde KMP Acestream y vuelve a pulsar Descargar",
+    "toast_allow_install" to "Permite instalar apps desde Zigurat Player y vuelve a pulsar Descargar",
     "toast_downloading" to "Descargando la actualización…",
     "toast_download_fail" to "No se pudo descargar la actualización: {0}",
     "player_error" to "Error de reproducción: {0}",
@@ -158,7 +158,7 @@ internal val stringsEs: Map<String, String> = mapOf(
 )
 
 internal val stringsEn: Map<String, String> = mapOf(
-    "already_running" to "KMP Acestream is already open but not responding. Close it from Task Manager (KMP Acestream and outpace) and open it again.",
+    "already_running" to "Zigurat Player is already open but not responding. Close it from Task Manager (Zigurat Player and outpace) and open it again.",
     "close" to "Close",
     "save" to "Save",
     "cancel" to "Cancel",
@@ -301,7 +301,7 @@ internal val stringsEn: Map<String, String> = mapOf(
     "cast_playing" to "Casting: {0}",
     "cast_stop" to "Stop",
     "cast_send" to "Send",
-    "toast_allow_install" to "Allow installing apps from KMP Acestream and tap Download again",
+    "toast_allow_install" to "Allow installing apps from Zigurat Player and tap Download again",
     "toast_downloading" to "Downloading the update…",
     "toast_download_fail" to "Could not download the update: {0}",
     "player_error" to "Playback error: {0}",
@@ -313,7 +313,7 @@ internal val stringsEn: Map<String, String> = mapOf(
 )
 
 internal val stringsFr: Map<String, String> = mapOf(
-    "already_running" to "KMP Acestream est déjà ouvert mais ne répond pas. Fermez-le depuis le Gestionnaire des tâches (KMP Acestream et outpace) puis rouvrez-le.",
+    "already_running" to "Zigurat Player est déjà ouvert mais ne répond pas. Fermez-le depuis le Gestionnaire des tâches (Zigurat Player et outpace) puis rouvrez-le.",
     "close" to "Fermer",
     "save" to "Enregistrer",
     "cancel" to "Annuler",
@@ -456,7 +456,7 @@ internal val stringsFr: Map<String, String> = mapOf(
     "cast_playing" to "Diffusion : {0}",
     "cast_stop" to "Arrêter",
     "cast_send" to "Envoyer",
-    "toast_allow_install" to "Autorisez l'installation d'applis depuis KMP Acestream puis appuyez à nouveau sur Télécharger",
+    "toast_allow_install" to "Autorisez l'installation d'applis depuis Zigurat Player puis appuyez à nouveau sur Télécharger",
     "toast_downloading" to "Téléchargement de la mise à jour…",
     "toast_download_fail" to "Impossible de télécharger la mise à jour : {0}",
     "player_error" to "Erreur de lecture : {0}",
@@ -468,7 +468,7 @@ internal val stringsFr: Map<String, String> = mapOf(
 )
 
 internal val stringsDe: Map<String, String> = mapOf(
-    "already_running" to "KMP Acestream ist bereits geöffnet, reagiert aber nicht. Beende es im Task-Manager (KMP Acestream und outpace) und starte es neu.",
+    "already_running" to "Zigurat Player ist bereits geöffnet, reagiert aber nicht. Beende es im Task-Manager (Zigurat Player und outpace) und starte es neu.",
     "close" to "Schließen",
     "save" to "Speichern",
     "cancel" to "Abbrechen",
@@ -611,7 +611,7 @@ internal val stringsDe: Map<String, String> = mapOf(
     "cast_playing" to "Übertrage: {0}",
     "cast_stop" to "Stoppen",
     "cast_send" to "Senden",
-    "toast_allow_install" to "Erlaube die Installation von Apps durch KMP Acestream und tippe erneut auf Herunterladen",
+    "toast_allow_install" to "Erlaube die Installation von Apps durch Zigurat Player und tippe erneut auf Herunterladen",
     "toast_downloading" to "Update wird heruntergeladen…",
     "toast_download_fail" to "Update konnte nicht geladen werden: {0}",
     "player_error" to "Wiedergabefehler: {0}",
@@ -623,7 +623,7 @@ internal val stringsDe: Map<String, String> = mapOf(
 )
 
 internal val stringsIt: Map<String, String> = mapOf(
-    "already_running" to "KMP Acestream è già aperto ma non risponde. Chiudilo da Gestione attività (KMP Acestream e outpace) e riaprilo.",
+    "already_running" to "Zigurat Player è già aperto ma non risponde. Chiudilo da Gestione attività (Zigurat Player e outpace) e riaprilo.",
     "close" to "Chiudi",
     "save" to "Salva",
     "cancel" to "Annulla",
@@ -766,7 +766,7 @@ internal val stringsIt: Map<String, String> = mapOf(
     "cast_playing" to "In trasmissione: {0}",
     "cast_stop" to "Ferma",
     "cast_send" to "Invia",
-    "toast_allow_install" to "Consenti l'installazione di app da KMP Acestream e premi di nuovo Scarica",
+    "toast_allow_install" to "Consenti l'installazione di app da Zigurat Player e premi di nuovo Scarica",
     "toast_downloading" to "Download dell'aggiornamento…",
     "toast_download_fail" to "Impossibile scaricare l'aggiornamento: {0}",
     "player_error" to "Errore di riproduzione: {0}",
@@ -778,7 +778,7 @@ internal val stringsIt: Map<String, String> = mapOf(
 )
 
 internal val stringsPt: Map<String, String> = mapOf(
-    "already_running" to "O KMP Acestream já está aberto mas não responde. Feche-o pelo Gerenciador de Tarefas (KMP Acestream e outpace) e abra de novo.",
+    "already_running" to "O Zigurat Player já está aberto mas não responde. Feche-o pelo Gerenciador de Tarefas (Zigurat Player e outpace) e abra de novo.",
     "close" to "Fechar",
     "save" to "Guardar",
     "cancel" to "Cancelar",
@@ -921,7 +921,7 @@ internal val stringsPt: Map<String, String> = mapOf(
     "cast_playing" to "Transmitindo: {0}",
     "cast_stop" to "Parar",
     "cast_send" to "Enviar",
-    "toast_allow_install" to "Permita instalar apps pelo KMP Acestream e toque em Baixar novamente",
+    "toast_allow_install" to "Permita instalar apps pelo Zigurat Player e toque em Baixar novamente",
     "toast_downloading" to "Baixando a atualização…",
     "toast_download_fail" to "Não foi possível baixar a atualização: {0}",
     "player_error" to "Erro de reprodução: {0}",

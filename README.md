@@ -1,4 +1,4 @@
-# KMP Acestream
+# Zigurat Player
 
 A cross-platform player for Ace Stream content, built with Kotlin Multiplatform and Compose Multiplatform. It runs on **Android**, **macOS** and **Windows**.
 
@@ -24,15 +24,15 @@ Playback is powered by the open-source [Outpace engine](https://github.com/outpa
 
 ## Downloads
 
-Prebuilt packages are published on the [Releases](https://github.com/Frange/KMP_Acestream/releases) page:
+Prebuilt packages are published on the [Releases](https://github.com/Frange/Zigurat-Player/releases) page:
 
 | Platform | File |
 |---|---|
-| Windows | `KMP-Acestream-windows.zip` (extract and run `KMP Acestream.exe`) |
-| macOS | `KMP-Acestream-macos.zip` (contains `KMP Acestream.app`) |
-| Android | `KMP-Acestream-android.apk` |
+| Windows | `Zigurat-Player-windows.zip` (extract and run `Zigurat Player.exe`) |
+| macOS | `Zigurat-Player-macos.zip` (contains `Zigurat Player.app`) |
+| Android | `Zigurat-Player-android.apk` |
 
-The builds are not code-signed. On macOS you may need to run `xattr -cr "KMP Acestream.app"` before the first launch; on Windows, SmartScreen will ask for confirmation.
+The builds are not code-signed. On macOS you may need to run `xattr -cr "Zigurat Player.app"` before the first launch; on Windows, SmartScreen will ask for confirmation.
 
 On Windows the app registers the `acestream://` scheme by itself; [`scripts/windows/register-acestream-protocol.reg`](scripts/windows/register-acestream-protocol.reg) is a manual fallback.
 
@@ -44,8 +44,8 @@ Requirements: **JDK 21** (Gradle fails on newer JDKs such as 26).
 
 | Platform | Command | Output |
 |---|---|---|
-| macOS | `./scripts/build-mac.sh` | `dist/main/app/KMP Acestream.app` |
-| Windows | `scripts\build-windows.bat` | `dist\main\app\KMP Acestream\KMP Acestream.exe` |
+| macOS | `./scripts/build-mac.sh` | `dist/main/app/Zigurat Player.app` |
+| Windows | `scripts\build-windows.bat` | `dist\main\app\Zigurat Player\Zigurat Player.exe` |
 | Android | `./gradlew :composeApp:assembleDebug` | `composeApp/build/outputs/apk/debug/` |
 
 Pass `run` to the macOS and Windows scripts to launch the app after building.
@@ -63,7 +63,7 @@ The GitHub Actions workflow in [`.github/workflows/build.yml`](.github/workflows
 
 ## License
 
-KMP Acestream is free and open-source software, released under the **GNU Affero General Public License v3.0** (see [`LICENSE`](LICENSE)). You may use, study, modify and share it at no cost, provided derivative works remain under the same license. The AGPL was chosen to stay compatible with the components the app bundles (see below).
+Zigurat Player is free and open-source software, released under the **GNU Affero General Public License v3.0** (see [`LICENSE`](LICENSE)). You may use, study, modify and share it at no cost, provided derivative works remain under the same license. The AGPL was chosen to stay compatible with the components the app bundles (see below).
 
 The application ships no channels, playlists or other content.
 

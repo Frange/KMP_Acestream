@@ -46,7 +46,7 @@ object UpdateChecker {
 
     private fun assetUrl(tag: String): String? {
         val key = platformKeyword()
-        return if (key.isEmpty()) null else "https://github.com/${AppInfo.REPO}/releases/download/$tag/KMP-Acestream-$key.${if (key == "android") "apk" else "zip"}"
+        return if (key.isEmpty()) null else "https://github.com/${AppInfo.REPO}/releases/download/$tag/Zigurat-Player-$key.${if (key == "android") "apk" else "zip"}"
     }
 
     /** GitHub's API allows few anonymous calls per IP (shared addresses such as WARP or a VPN hit it fast). */
@@ -55,7 +55,7 @@ object UpdateChecker {
         conn.connectTimeout = 6000
         conn.readTimeout = 6000
         conn.setRequestProperty("Accept", "application/vnd.github+json")
-        conn.setRequestProperty("User-Agent", "KMP-Acestream")
+        conn.setRequestProperty("User-Agent", "Zigurat-Player")
         val body = conn.getInputStream().bufferedReader().use { it.readText() }
         val o = Json.parseToJsonElement(body).jsonObject
         fun str(k: String) = (o[k] as? JsonPrimitive)?.content.orEmpty()
@@ -79,7 +79,7 @@ object UpdateChecker {
         c.instanceFollowRedirects = false
         c.connectTimeout = 6000
         c.readTimeout = 6000
-        c.setRequestProperty("User-Agent", "KMP-Acestream")
+        c.setRequestProperty("User-Agent", "Zigurat-Player")
         try {
             val loc = c.getHeaderField("Location") ?: error("no redirect")
             val tag = loc.substringAfterLast("/tag/", "").substringBefore('?').trim()

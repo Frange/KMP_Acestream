@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal list server for KMP Acestream.
+"""Minimal list server for Zigurat Player.
 
 Stores a single JSON file and serves it on the local network.
 
@@ -29,7 +29,7 @@ MAX_BYTES = 5 * 1024 * 1024
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "KmpAcestreamList/1.0"
+    server_version = "ZiguratPlayerList/1.0"
 
     def _send(self, code, body=b"", content_type="application/json; charset=utf-8"):
         self.send_response(code)

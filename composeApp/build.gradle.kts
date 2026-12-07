@@ -76,11 +76,11 @@ android {
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.frange.kmpacestream"
+        applicationId = "com.frange.zigurat"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 15
-        versionName = "0.9.6"
+        versionCode = 16
+        versionName = "0.9.7"
     }
 
     packaging {
@@ -100,7 +100,7 @@ android {
             create("release") {
                 storeFile = file(signingKeystore)
                 storePassword = System.getenv("KMP_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KMP_KEY_ALIAS") ?: "kmpacestream"
+                keyAlias = System.getenv("KMP_KEY_ALIAS") ?: "zigurat"
                 keyPassword = System.getenv("KMP_KEYSTORE_PASSWORD")
             }
         }
@@ -135,7 +135,7 @@ composeExtension.desktop {
             // which jpackage's trimmed runtime omits -> audio but no video.
             modules("jdk.unsupported")
 
-            packageName = "KMP Acestream"
+            packageName = "Zigurat Player"
             // Installer metadata only: macOS requires a major version above zero. The app version is AppInfo.VERSION.
             packageVersion = "1.0.0"
 
@@ -144,7 +144,7 @@ composeExtension.desktop {
 
             // Configuración del protocolo URL Scheme para macOS
             macOS {
-                bundleID = "com.frange.kmpacestream.app"
+                bundleID = "com.frange.zigurat.app"
                 infoPlist {
                     extraKeysRawXml = """
                         <key>CFBundleURLTypes</key>

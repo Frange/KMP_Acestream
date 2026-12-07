@@ -20,7 +20,7 @@ object StreamExporter {
         val ordered = groupOrder.flatMap { g -> library.filter { it.group == g } } +
             library.filter { it.group.isBlank() || it.group !in groupOrder }
         val root: JsonObject = buildJsonObject {
-            put("app", "KMP Acestream")
+            put("app", "Zigurat Player")
             put("version", 1)
             put("groups", JsonArray(groupOrder.map { JsonPrimitive(it) }))
             put("channels", buildJsonArray {

@@ -75,7 +75,7 @@ class OutpaceEngineService : Service() {
             )
         }
         val notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("KMP Acestream")
+            .setContentTitle("Zigurat Player")
             .setContentText("Streaming engine running")
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)

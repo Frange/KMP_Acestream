@@ -41,16 +41,16 @@ jobs:
       - name: Zip (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path "dist/main/app/KMP Acestream" -DestinationPath "KMP-Acestream-windows.zip"
+        run: Compress-Archive -Path "dist/main/app/Zigurat Player" -DestinationPath "Zigurat-Player-windows.zip"
 
       - name: Zip (macOS)
         if: runner.os == 'macOS'
-        run: ditto -c -k --sequesterRsrc --keepParent "dist/main/app/KMP Acestream.app" KMP-Acestream-macos.zip
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/main/app/Zigurat Player.app" Zigurat-Player-macos.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KMP-Acestream-${{ matrix.name }}
-          path: KMP-Acestream-${{ matrix.name }}.zip
+          name: Zigurat-Player-${{ matrix.name }}
+          path: Zigurat-Player-${{ matrix.name }}.zip
           if-no-files-found: error
 
   android:
@@ -76,16 +76,16 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             export KMP_KEYSTORE="$RUNNER_TEMP/release.jks"
             ./gradlew :composeApp:assembleRelease --no-daemon
-            cp composeApp/build/outputs/apk/release/*.apk KMP-Acestream-android.apk
+            cp composeApp/build/outputs/apk/release/*.apk Zigurat-Player-android.apk
           else
             ./gradlew :composeApp:assembleDebug --no-daemon
-            cp composeApp/build/outputs/apk/debug/*.apk KMP-Acestream-android.apk
+            cp composeApp/build/outputs/apk/debug/*.apk Zigurat-Player-android.apk
           fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KMP-Acestream-android
-          path: KMP-Acestream-android.apk
+          name: Zigurat-Player-android
+          path: Zigurat-Player-android.apk
           if-no-files-found: error
 
   release:

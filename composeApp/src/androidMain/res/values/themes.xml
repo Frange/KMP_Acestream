@@ -2,7 +2,7 @@
 <resources>
 
     <!-- Tema Principal de la App -->
-    <style name="Theme.KMPAcestream" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="Theme.ZiguratPlayer" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="colorPrimary">#2BA9BC</item>

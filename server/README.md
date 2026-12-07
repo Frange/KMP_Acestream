@@ -40,7 +40,7 @@ Create `/etc/systemd/system/kmp-list.service`:
 
 ```ini
 [Unit]
-Description=KMP Acestream list server
+Description=Zigurat Player list server
 After=network-online.target
 Wants=network-online.target
 

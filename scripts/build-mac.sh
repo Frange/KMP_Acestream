@@ -1,6 +1,6 @@
 #!/bin/bash
-# Compila KMP Acestream en macOS. Ejecutar:  ./scripts/build-mac.sh   (o con "run" para abrirla)
-# Resultado: dist/main/app/KMP Acestream.app
+# Compila Zigurat Player en macOS. Ejecutar:  ./scripts/build-mac.sh   (o con "run" para abrirla)
+# Resultado: dist/main/app/Zigurat Player.app
 set -e
 cd "$(dirname "$0")/.."
 
@@ -21,6 +21,6 @@ echo "Usando JAVA_HOME=$JAVA_HOME"
 ./gradlew :composeApp:createDistributable
 
 echo
-echo "Listo: dist/main/app/KMP Acestream.app"
-[ "$1" = "run" ] && open "dist/main/app/KMP Acestream.app"
+echo "Listo: dist/main/app/Zigurat Player.app"
+[ "$1" = "run" ] && open "dist/main/app/Zigurat Player.app"
 exit 0
