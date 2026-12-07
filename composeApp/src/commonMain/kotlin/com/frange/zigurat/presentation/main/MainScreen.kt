@@ -111,8 +111,15 @@ fun ChannelAvatar(item: StreamItem, size: Int = 40) {
     val logo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.logo) {
         value = if (item.logo.isBlank()) null else LogoLoader.load(item.logo)
     }
+    val darkBackdrop = remember(logo) { logo?.let { LogoLoader.needsDarkBackdrop(it) } == true }
     Box(
-        Modifier.size(size.dp).clip(CircleShape).background(if (logo != null) Color.White.copy(alpha = 0.92f) else color.copy(alpha = 0.22f)),
+        Modifier.size(size.dp).clip(CircleShape).background(
+            when {
+                logo == null -> color.copy(alpha = 0.22f)
+                darkBackdrop -> Color(0xFF0B0C10)
+                else -> Color.White.copy(alpha = 0.92f)
+            }
+        ),
         contentAlignment = Alignment.Center
     ) {
         val img = logo

@@ -40,6 +40,35 @@ object LogoLoader {
         }
     }
 
+    /**
+     * A logo drawn in white or very light colors on a transparent background disappears on a light circle.
+     * Returns true when most of its visible pixels are light (a logo that carries its own background is left alone).
+     */
+    fun needsDarkBackdrop(img: ImageBitmap): Boolean {
+        val w = img.width
+        val h = img.height
+        if (w <= 0 || h <= 0) return false
+        return try {
+            val px = IntArray(w * h)
+            img.readPixels(px, 0, 0, w, h)
+            var opaque = 0
+            var transparent = 0
+            var light = 0.0
+            for (p in px) {
+                val a = p ushr 24
+                if (a < 40) { transparent++; continue }
+                opaque++
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+                light += (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+            }
+            opaque > 0 && transparent >= px.size * 0.15 && light / opaque > 0.7
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun download(url: String): ByteArray? {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 4000
