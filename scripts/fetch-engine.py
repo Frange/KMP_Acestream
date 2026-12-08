@@ -47,11 +47,7 @@ def main() -> int:
     with open(os.path.join(ROOT, "engine", "VERSION")) as f:
         version = f.read().strip()
     base = f"https://github.com/{REPO}/releases/download/v{version}"
-    sums = {}
-    for line in get(f"{base}/SHA256SUMS").decode().splitlines():
-        parts = line.split()
-        if len(parts) == 2:
-            sums[parts[1].lstrip("*")] = parts[0]
+    sums = None  # fetched only when something actually has to be downloaded (works offline otherwise)
 
     for group, triple, ext, inner, dest in TARGETS:
         if group not in groups:
@@ -61,6 +57,12 @@ def main() -> int:
             print(f"ok   {os.path.relpath(dest, ROOT)} (engine {version})")
             continue
         name = f"outpace-{version}-{triple}.{ext}"
+        if sums is None:
+            sums = {}
+            for line in get(f"{base}/SHA256SUMS").decode().splitlines():
+                parts = line.split()
+                if len(parts) == 2:
+                    sums[parts[1].lstrip("*")] = parts[0]
         expected = sums.get(name)
         if expected is None:
             # Some archives (Android) are not in SHA256SUMS but come with their own <name>.sha256 file

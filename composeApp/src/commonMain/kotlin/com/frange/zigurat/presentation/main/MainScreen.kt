@@ -168,7 +168,8 @@ private fun MainScreenContent(
         val secondaryStats by viewModel.secondaryStats.collectAsState()
         var secondaryHealth by remember { mutableStateOf(PlayerHealth()) }
         var secondaryRendered by remember { mutableStateOf(false) }
-        LaunchedEffect(secondary?.id) { secondaryRendered = false; secondaryHealth = PlayerHealth() }
+        var secondaryStartedAt by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(secondary?.id) { secondaryRendered = false; secondaryHealth = PlayerHealth(); secondaryStartedAt = System.currentTimeMillis() }
 
         // Links are always filed under their channel (variants, quality tags and "Opción N" folded together)
         var library by remember { mutableStateOf(ChannelOrganizer.organize(getInitialStreamList()).items) }
@@ -695,10 +696,11 @@ private fun MainScreenContent(
                         }
                         if (url == null || !secondaryRendered) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                             if (sec.error) Text(t("secondary_failed"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-                            else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
-                                Text(t("secondary_connecting"), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
-                            }
+                            else ConnectionOverlay(
+                                engineUp, url == null, ((clockMs - secondaryStartedAt) / 1000).toInt().coerceAtLeast(0), secondaryStats,
+                                onCancel = { viewModel.stopSecondary() },
+                                modifier = Modifier.verticalScroll(rememberScrollState()).padding(8.dp)
+                            )
                         }
                         PaneChrome(
                             title = "2 · " + ((library.find { it.id == sec.id } ?: recents.find { it.id == sec.id })?.name ?: sec.id),
