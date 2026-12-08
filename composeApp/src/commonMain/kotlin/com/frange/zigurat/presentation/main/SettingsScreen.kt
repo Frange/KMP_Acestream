@@ -36,6 +36,8 @@ fun SettingsScreen(
     checkingUpdate: Boolean,
     onCheckUpdate: () -> Unit,
     onLanguage: (String) -> Unit,
+    castBuffer: Int = 15,
+    onCastBuffer: (Int) -> Unit = {},
     onDownload: () -> Unit,
     onUpload: () -> Unit,
     onOrganize: () -> Unit = {},
@@ -72,6 +74,17 @@ fun SettingsScreen(
                 FilterChip(selected = autoBuffer, onClick = { onBuffer(null, true) }, label = { Text(t("buffer_auto", bufferSeconds)) })
                 listOf(3, 6, 10, 15, 20, 30).forEach { s ->
                     FilterChip(selected = !autoBuffer && bufferSeconds == s, onClick = { onBuffer(s, false) }, label = { Text("$s s") })
+                }
+            }
+
+            if (TvRelay.backend != null) {
+                HorizontalDivider()
+                Text(t("cast_buffer"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(t("cast_buffer_help"), fontSize = 11.sp, color = muted)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(5, 10, 15, 20, 30, 45).forEach { s ->
+                        FilterChip(selected = castBuffer == s, onClick = { onCastBuffer(s) }, label = { Text("$s s") })
+                    }
                 }
             }
 

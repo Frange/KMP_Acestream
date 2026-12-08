@@ -177,7 +177,14 @@ internal val stringsEs: Map<String, String> = mapOf(
     "merge_help" to "Los {0} enlaces elegidos pasan a ser enlaces de este canal. Escribe un nombre nuevo o toca uno existente.",
     "move_to_channel" to "Mover a otro canal…",
     "organize_btn" to "Organizar canales (unir variantes)",
-    "organize_done" to "Canales organizados: {0} canales, {1} enlaces"
+    "organize_done" to "Canales organizados: {0} canales, {1} enlaces",
+    "cast_mosaic" to "Mosaico (2 en 1)",
+    "cast_buffering" to "Llenando el buffer… {0}/{1} s",
+    "cast_ffmpeg_download" to "Descargando ffmpeg (solo la primera vez)… {0}%",
+    "cast_ffmpeg_missing" to "Hace falta ffmpeg y no se pudo descargar en este equipo. Instálalo (por ejemplo: winget install ffmpeg) y vuelve a intentarlo.",
+    "cast_relay_failed" to "No se pudo preparar el vídeo para la tele",
+    "cast_buffer" to "Buffer para la tele",
+    "cast_buffer_help" to "Segundos de reserva al enviar a la tele desde el ordenador. Más segundos = menos microcortes, pero la imagen llega más tarde."
 )
 
 internal val stringsEn: Map<String, String> = mapOf(
@@ -355,7 +362,14 @@ internal val stringsEn: Map<String, String> = mapOf(
     "merge_help" to "The {0} chosen links become links of this channel. Type a new name or tap an existing one.",
     "move_to_channel" to "Move to another channel…",
     "organize_btn" to "Organize channels (join variants)",
-    "organize_done" to "Channels organized: {0} channels, {1} links"
+    "organize_done" to "Channels organized: {0} channels, {1} links",
+    "cast_mosaic" to "Mosaic (2 in 1)",
+    "cast_buffering" to "Filling the buffer… {0}/{1} s",
+    "cast_ffmpeg_download" to "Downloading ffmpeg (first time only)… {0}%",
+    "cast_ffmpeg_missing" to "ffmpeg is needed and could not be downloaded on this computer. Install it (for example: winget install ffmpeg) and try again.",
+    "cast_relay_failed" to "Could not prepare the video for the TV",
+    "cast_buffer" to "TV buffer",
+    "cast_buffer_help" to "Seconds of reserve when sending to the TV from the computer. More seconds = fewer micro-cuts, but the picture arrives later."
 )
 
 internal val stringsFr: Map<String, String> = mapOf(
@@ -533,7 +547,14 @@ internal val stringsFr: Map<String, String> = mapOf(
     "merge_help" to "Les {0} liens choisis deviennent des liens de cette chaîne. Saisissez un nouveau nom ou touchez un existant.",
     "move_to_channel" to "Déplacer vers une autre chaîne…",
     "organize_btn" to "Organiser les chaînes (regrouper)",
-    "organize_done" to "Chaînes organisées : {0} chaînes, {1} liens"
+    "organize_done" to "Chaînes organisées : {0} chaînes, {1} liens",
+    "cast_mosaic" to "Mosaïque (2 en 1)",
+    "cast_buffering" to "Remplissage du tampon… {0}/{1} s",
+    "cast_ffmpeg_download" to "Téléchargement de ffmpeg (la première fois seulement)… {0} %",
+    "cast_ffmpeg_missing" to "ffmpeg est nécessaire et n'a pas pu être téléchargé sur cet ordinateur. Installez-le (par ex. : winget install ffmpeg) et réessayez.",
+    "cast_relay_failed" to "Impossible de préparer la vidéo pour la télé",
+    "cast_buffer" to "Tampon pour la télé",
+    "cast_buffer_help" to "Secondes de réserve lors de l'envoi à la télé depuis l'ordinateur. Plus de secondes = moins de micro-coupures, mais l'image arrive plus tard."
 )
 
 internal val stringsDe: Map<String, String> = mapOf(
@@ -711,7 +732,14 @@ internal val stringsDe: Map<String, String> = mapOf(
     "merge_help" to "Die {0} gewählten Links werden Links dieses Kanals. Neuen Namen eingeben oder einen vorhandenen antippen.",
     "move_to_channel" to "In anderen Kanal verschieben…",
     "organize_btn" to "Kanäle ordnen (Varianten zusammenführen)",
-    "organize_done" to "Kanäle geordnet: {0} Kanäle, {1} Links"
+    "organize_done" to "Kanäle geordnet: {0} Kanäle, {1} Links",
+    "cast_mosaic" to "Mosaik (2 in 1)",
+    "cast_buffering" to "Puffer wird gefüllt… {0}/{1} s",
+    "cast_ffmpeg_download" to "ffmpeg wird geladen (nur beim ersten Mal)… {0} %",
+    "cast_ffmpeg_missing" to "ffmpeg wird benötigt und konnte auf diesem Computer nicht geladen werden. Installiere es (z. B. winget install ffmpeg) und versuche es erneut.",
+    "cast_relay_failed" to "Das Video für den Fernseher konnte nicht vorbereitet werden",
+    "cast_buffer" to "Puffer für den Fernseher",
+    "cast_buffer_help" to "Sekunden Reserve beim Senden vom Computer an den Fernseher. Mehr Sekunden = weniger Aussetzer, aber das Bild kommt später."
 )
 
 internal val stringsIt: Map<String, String> = mapOf(
@@ -889,7 +917,14 @@ internal val stringsIt: Map<String, String> = mapOf(
     "merge_help" to "I {0} link scelti diventano link di questo canale. Scrivi un nuovo nome o tocca uno esistente.",
     "move_to_channel" to "Sposta in un altro canale…",
     "organize_btn" to "Organizza i canali (unisci varianti)",
-    "organize_done" to "Canali organizzati: {0} canali, {1} link"
+    "organize_done" to "Canali organizzati: {0} canali, {1} link",
+    "cast_mosaic" to "Mosaico (2 in 1)",
+    "cast_buffering" to "Riempimento del buffer… {0}/{1} s",
+    "cast_ffmpeg_download" to "Download di ffmpeg (solo la prima volta)… {0}%",
+    "cast_ffmpeg_missing" to "ffmpeg è necessario e non è stato possibile scaricarlo su questo computer. Installalo (ad esempio: winget install ffmpeg) e riprova.",
+    "cast_relay_failed" to "Impossibile preparare il video per la TV",
+    "cast_buffer" to "Buffer per la TV",
+    "cast_buffer_help" to "Secondi di riserva quando si invia alla TV dal computer. Più secondi = meno micro-interruzioni, ma l'immagine arriva più tardi."
 )
 
 internal val stringsPt: Map<String, String> = mapOf(
@@ -1067,6 +1102,13 @@ internal val stringsPt: Map<String, String> = mapOf(
     "merge_help" to "Os {0} links escolhidos passam a ser links deste canal. Digite um nome novo ou toque em um existente.",
     "move_to_channel" to "Mover para outro canal…",
     "organize_btn" to "Organizar canais (juntar variantes)",
-    "organize_done" to "Canais organizados: {0} canais, {1} links"
+    "organize_done" to "Canais organizados: {0} canais, {1} links",
+    "cast_mosaic" to "Mosaico (2 em 1)",
+    "cast_buffering" to "Enchendo o buffer… {0}/{1} s",
+    "cast_ffmpeg_download" to "Baixando o ffmpeg (só na primeira vez)… {0}%",
+    "cast_ffmpeg_missing" to "O ffmpeg é necessário e não pôde ser baixado neste computador. Instale-o (por exemplo: winget install ffmpeg) e tente de novo.",
+    "cast_relay_failed" to "Não foi possível preparar o vídeo para a TV",
+    "cast_buffer" to "Buffer para a TV",
+    "cast_buffer_help" to "Segundos de reserva ao enviar para a TV a partir do computador. Mais segundos = menos microcortes, mas a imagem chega mais tarde."
 )
 

@@ -24,7 +24,9 @@ data class UiPrefs(
     /** When the server's list was last uploaded (epoch ms); 0 while unknown. */
     val remoteUpdatedAt: Long = 0,
     /** Width of the channel list on wide screens, in dp. */
-    val sidebarWidth: Int = 340
+    val sidebarWidth: Int = 340,
+    /** Seconds of reserve when the app re-streams a video to a TV. */
+    val castBufferSeconds: Int = 15
 )
 
 /** Name of the channel a link belongs to. */

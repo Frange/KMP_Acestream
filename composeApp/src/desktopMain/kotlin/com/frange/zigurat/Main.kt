@@ -166,6 +166,7 @@ fun launchEngine() {
 @OptIn(FlowPreview::class)
 fun main(args: Array<String>) {
     com.frange.zigurat.presentation.main.StreamFavoritesManager.migrateLegacyDir()
+    com.frange.zigurat.presentation.main.TvRelay.backend = com.frange.zigurat.relay.DesktopTvRelay()
     System.setProperty("compose.swing.render.on.top", "false")
     System.setProperty("compose.interop.blending", "true")
     System.setProperty("apple.awt.graphics.EnableQ2DX", "true")

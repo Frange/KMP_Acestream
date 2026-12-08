@@ -1,0 +1,150 @@
+package com.frange.zigurat.relay
+
+import com.sun.net.httpserver.HttpServer
+import java.io.File
+import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+
+/** Bytes written by ffmpeg, kept for the TV to read at its own pace (a window of the most recent ones). */
+class Ring(private val cap: Int) {
+    private val data = ByteArray(cap)
+    private val lock = Object()
+    @Volatile var head = 0L          // total bytes written
+        private set
+    @Volatile var closed = false
+        private set
+
+    fun write(b: ByteArray, n: Int) = synchronized(lock) {
+        var off = 0
+        while (off < n) {
+            val at = (head % cap).toInt()
+            val k = minOf(n - off, cap - at)
+            System.arraycopy(b, off, data, at, k)
+            head += k; off += k
+        }
+        lock.notifyAll()
+    }
+
+    fun close() = synchronized(lock) { closed = true; lock.notifyAll() }
+
+    fun oldest(): Long = maxOf(0L, head - cap + cap / 8)
+
+    /** Copies up to [len] bytes at [pos] into [out]; waits for data. -1 when the reader fell off the window or the stream ended. */
+    fun read(pos: Long, out: ByteArray, len: Int): Int = synchronized(lock) {
+        while (pos >= head) {
+            if (closed) return -1
+            lock.wait(500)
+        }
+        if (pos < head - cap + cap / 16) return -1
+        val n = minOf(len.toLong(), head - pos).toInt()
+        var off = 0
+        while (off < n) {
+            val at = ((pos + off) % cap).toInt()
+            val k = minOf(n - off, cap - at)
+            System.arraycopy(data, at, out, off, k)
+            off += k
+        }
+        n
+    }
+}
+
+/**
+ * One ffmpeg process feeding an HTTP endpoint on the local network.
+ * One source is remuxed untouched; two sources become a single 1280x720 canvas, side by side.
+ */
+class Relay(
+    private val ffmpeg: File,
+    private val urls: List<String>,
+    private val mosaic: Boolean,
+    private val bufferSeconds: Int
+) {
+    private val ring = Ring(96 * 1024 * 1024)
+    private var proc: Process? = null
+    private var server: HttpServer? = null
+    private val started = System.currentTimeMillis()
+    private val errTail = ArrayDeque<String>()
+    @Volatile var port = 0
+        private set
+
+    val lastError: String get() = synchronized(errTail) { errTail.lastOrNull().orEmpty() }
+    val alive: Boolean get() = proc?.isAlive == true
+
+    /** Seconds of video received so far (data is read in real time from a live source). */
+    fun bufferedSeconds(): Double = (System.currentTimeMillis() - started) / 1000.0
+
+    private fun command(): List<String> {
+        val c = mutableListOf(ffmpeg.absolutePath, "-hide_banner", "-loglevel", "warning", "-nostdin")
+        if (mosaic) {
+            // Independent live inputs: stamp frames with the wall clock so both line up
+            urls.forEach { c += listOf("-use_wallclock_as_timestamps", "1", "-i", it) }
+            val cell = "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2:black"
+            c += listOf(
+                "-filter_complex",
+                "[0:v]setpts=PTS-STARTPTS,$cell[l];[1:v]setpts=PTS-STARTPTS,$cell[r];" +
+                    "[l][r]hstack=inputs=2,pad=1280:720:0:180:black,fps=25[v]",
+                "-map", "[v]", "-map", "0:a:0?",
+                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
+                "-b:v", "3500k", "-maxrate", "3500k", "-bufsize", "7000k", "-g", "50",
+                "-c:a", "aac", "-b:a", "128k", "-ac", "2"
+            )
+        } else {
+            c += listOf("-fflags", "+genpts", "-i", urls.first(), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy")
+        }
+        c += listOf("-f", "mpegts", "-mpegts_flags", "+resend_headers", "-pat_period", "0.2", "pipe:1")
+        return c
+    }
+
+    fun start(): Int {
+        val p = ProcessBuilder(command()).redirectErrorStream(false).start()
+        proc = p
+        Thread {
+            p.inputStream.use { inp ->
+                val buf = ByteArray(64 * 1024)
+                while (true) { val n = inp.read(buf); if (n < 0) break; ring.write(buf, n) }
+            }
+            ring.close()
+        }.apply { isDaemon = true; name = "relay-out" }.start()
+        Thread {
+            p.errorStream.bufferedReader().forEachLine { l -> synchronized(errTail) { errTail.addLast(l); if (errTail.size > 20) errTail.removeFirst() } }
+        }.apply { isDaemon = true; name = "relay-err" }.start()
+
+        val s = HttpServer.create(InetSocketAddress(0), 8)
+        s.executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+        s.createContext("/") { ex ->
+            try {
+                ex.responseHeaders.add("Content-Type", "video/mpeg")
+                ex.responseHeaders.add("transferMode.dlna.org", "Streaming")
+                ex.responseHeaders.add("Cache-Control", "no-cache")
+                ex.responseHeaders.add("Connection", "close")
+                if (ex.requestMethod.equals("HEAD", true)) { ex.sendResponseHeaders(200, -1); return@createContext }
+                ex.sendResponseHeaders(200, 0)
+                // A first connection starts at the very beginning; a reconnection starts one buffer behind live
+                val lag = ((ring.head / maxOf(1.0, bufferedSeconds())) * bufferSeconds).toLong()
+                var pos = if (!firstServed) ring.oldest() else maxOf(ring.oldest(), ring.head - lag)
+                firstServed = true
+                pos -= pos % 188
+                ex.responseBody.use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = ring.read(pos, buf, buf.size)
+                        if (n < 0) break
+                        out.write(buf, 0, n); pos += n
+                    }
+                }
+            } catch (_: Exception) {
+            } finally { ex.close() }
+        }
+        s.start()
+        server = s
+        port = s.address.port
+        return port
+    }
+
+    @Volatile private var firstServed = false
+
+    fun stop() {
+        runCatching { server?.stop(0) }
+        runCatching { proc?.destroy(); Thread.sleep(200); if (proc?.isAlive == true) proc?.destroyForcibly() }
+        ring.close()
+    }
+}

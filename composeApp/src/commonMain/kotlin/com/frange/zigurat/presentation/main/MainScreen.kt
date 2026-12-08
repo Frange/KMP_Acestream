@@ -186,6 +186,7 @@ private fun MainScreenContent(
         var syncStatus by remember { mutableStateOf("") }
         var remoteUpdatedAt by remember { mutableStateOf(initialUi.remoteUpdatedAt) }
         var sidebarWidth by remember { mutableStateOf(initialUi.sidebarWidth.coerceIn(260, 800)) }
+        var castBuffer by remember { mutableStateOf(initialUi.castBufferSeconds.coerceIn(3, 60)) }
         var syncBusy by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
         var castEnabled by remember { mutableStateOf(initialUi.castEnabled) }
@@ -243,9 +244,9 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth) {
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer) {
             StreamFavoritesManager.saveUi(
-                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth)
+                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer)
             )
         }
         LaunchedEffect(language) { I18n.lang = language }
@@ -548,6 +549,7 @@ private fun MainScreenContent(
                 onCheckUpdate = { updateScope.launch { runUpdateCheck(manual = true) } },
                 onBuffer = { secs, auto -> autoBuffer = auto; if (secs != null) bufferSeconds = secs },
                 language = language, onLanguage = { language = it },
+                castBuffer = castBuffer, onCastBuffer = { castBuffer = it },
                 onDownload = { syncDown(manual = true) },
                 onUpload = { syncUp() },
                 onOrganize = {
@@ -911,9 +913,10 @@ private fun MainScreenContent(
         if (showCast) {
             CastDialog(
                 sources = buildList {
-                    add(currentId to ((library.find { it.id == currentId } ?: recents.find { it.id == currentId })?.name ?: currentId))
-                    secondary?.let { sc -> add(sc.id to ((library.find { it.id == sc.id } ?: recents.find { it.id == sc.id })?.name ?: sc.id)) }
+                    add(RelaySource(currentId, (library.find { it.id == currentId } ?: recents.find { it.id == currentId })?.name ?: currentId, (uiState as? MainUiState.Playing)?.streamUrl.orEmpty()))
+                    secondary?.let { sc -> add(RelaySource(sc.id, (library.find { it.id == sc.id } ?: recents.find { it.id == sc.id })?.name ?: sc.id, sc.url.orEmpty())) }
                 },
+                bufferSeconds = castBuffer,
                 castEnabled = castEnabled,
                 onEnable = { castEnabled = true },
                 onDismiss = { showCast = false }

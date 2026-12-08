@@ -23,7 +23,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun CastDialog(
     /** Videos that can be sent (id, name): one, or two while the split view is open. */
-    sources: List<Pair<String, String>>,
+    sources: List<RelaySource>,
+    bufferSeconds: Int,
     castEnabled: Boolean,
     onEnable: () -> Unit,
     onDismiss: () -> Unit
@@ -37,6 +38,9 @@ fun CastDialog(
     val pick = remember { mutableStateMapOf<String, Int>() }
     var busy by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // On the desktop the app re-streams to the TV itself (buffer, mosaic); elsewhere the engine casts directly
+    val relay = TvRelay.backend
+    val enabled = castEnabled || relay != null
 
     fun search(refresh: Boolean) {
         if (searching) return
@@ -44,12 +48,12 @@ fun CastDialog(
         failed = false
         status = ""
         scope.launch {
-            var r = CastClient.targets(refresh)
+            var r = relay?.discover() ?: CastClient.targets(refresh)
             // Right after enabling Cast the engine restarts; keep trying while it refuses connections
             var tries = 0
             while (r.exceptionOrNull() is java.net.ConnectException && tries < 6) {
                 kotlinx.coroutines.delay(1500)
-                r = CastClient.targets(refresh)
+                r = relay?.discover() ?: CastClient.targets(refresh)
                 tries++
             }
             targets = r.getOrNull()
@@ -61,7 +65,7 @@ fun CastDialog(
         }
     }
 
-    LaunchedEffect(castEnabled) { if (castEnabled) search(refresh = true) }
+    LaunchedEffect(enabled) { if (enabled) search(refresh = true) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
@@ -69,7 +73,7 @@ fun CastDialog(
                 Text(t("cast_title"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(t("cast_subtitle"), fontSize = 12.sp, color = muted)
 
-                if (!castEnabled) {
+                if (!enabled) {
                     Text(t("cast_disabled"), fontSize = 13.sp)
                     Text(t("cast_security"), fontSize = 11.sp, color = muted)
                     Button(onClick = onEnable) { Text(t("cast_enable")) }
@@ -91,7 +95,8 @@ fun CastDialog(
                     LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(list.orEmpty(), key = { it.id }) { target ->
                             val playing = active[target.id]
-            val idx = (pick[target.id] ?: 0).coerceIn(0, sources.lastIndex)
+            val mosaicIdx = sources.size   // after the video chips: both videos on one screen
+                            val idx = (pick[target.id] ?: 0).coerceIn(0, if (relay != null && sources.size > 1) mosaicIdx else sources.lastIndex)
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                     .background(if (playing != null) Color(0xFF3DDC84).copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f))
@@ -108,12 +113,13 @@ fun CastDialog(
                                     sources.indices.forEach { i ->
                                         FilterChip(selected = idx == i, onClick = { pick[target.id] = i }, label = { Text(t("cast_video_n", i + 1), fontSize = 11.sp) })
                                     }
+                                    if (relay != null) FilterChip(selected = idx == mosaicIdx, onClick = { pick[target.id] = mosaicIdx }, label = { Text(t("cast_mosaic"), fontSize = 11.sp) })
                                 }
                                 if (playing != null) {
                                     TextButton(enabled = !busy, onClick = {
                                         busy = true
                                         scope.launch {
-                                            val r = CastClient.stop(target.id)
+                                            val r = relay?.stop(target.id) ?: CastClient.stop(target.id)
                                             if (r.isSuccess) { active.remove(target.id); failed = false; status = t("cast_stopped") }
                                             else { failed = true; status = r.exceptionOrNull()?.message.orEmpty() }
                                             busy = false
@@ -125,9 +131,11 @@ fun CastDialog(
                                         failed = false
                                         status = t("cast_sending")
                                         scope.launch {
-                                            val src = sources[idx]
-                                            val r = CastClient.play(target.id, src.first)
-                                            if (r.isSuccess) { active[target.id] = src.second; status = "" }
+                                            val mosaic = relay != null && idx == mosaicIdx
+                                            val chosen = if (mosaic) sources else listOf(sources[idx])
+                                            val r = if (relay != null) relay.cast(target.id, chosen, mosaic, bufferSeconds) { status = it }
+                                                else CastClient.play(target.id, chosen.first().id)
+                                            if (r.isSuccess) { active[target.id] = chosen.joinToString(" + ") { it.name }; status = "" }
                                             else { failed = true; status = r.exceptionOrNull()?.message.orEmpty() }
                                             busy = false
                                         }
@@ -138,7 +146,7 @@ fun CastDialog(
                     }
                 }
 
-                if (castEnabled && sources.size > 1) {
+                if (enabled && relay == null && sources.size > 1) {
                     val list = targets.orEmpty()
                     Button(
                         enabled = !busy && list.size >= 2,
@@ -147,8 +155,8 @@ fun CastDialog(
                             scope.launch {
                                 var err: String? = null
                                 for (i in 0..1) {
-                                    val r = CastClient.play(list[i].id, sources[i].first)
-                                    if (r.isSuccess) active[list[i].id] = sources[i].second else err = r.exceptionOrNull()?.message.orEmpty()
+                                    val r = CastClient.play(list[i].id, sources[i].id)
+                                    if (r.isSuccess) active[list[i].id] = sources[i].name else err = r.exceptionOrNull()?.message.orEmpty()
                                 }
                                 failed = err != null; status = err.orEmpty(); busy = false
                             }
@@ -159,7 +167,7 @@ fun CastDialog(
                 if (active.isNotEmpty()) OutlinedButton(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
-                        active.keys.toList().forEach { id -> if (CastClient.stop(id).isSuccess) active.remove(id) }
+                        active.keys.toList().forEach { id -> if ((relay?.stop(id) ?: CastClient.stop(id)).isSuccess) active.remove(id) }
                         status = t("cast_stopped"); failed = false; busy = false
                     }
                 }) { Text(t("cast_stop_all")) }
