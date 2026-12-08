@@ -35,7 +35,9 @@ data class StreamItem(
     /** True once this link has connected and rendered video at least once. */
     val verified: Boolean = false,
     /** Times this link failed to load since it last worked. */
-    val failures: Int = 0
+    val failures: Int = 0,
+    /** Channel this link belongs to (several links can share one channel). Blank: the link's own name. */
+    val channel: String = ""
 )
 
 @Serializable
