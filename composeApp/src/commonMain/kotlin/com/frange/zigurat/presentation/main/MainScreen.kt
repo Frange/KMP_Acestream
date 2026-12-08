@@ -1684,7 +1684,8 @@ internal fun Sidebar(
                                     name = row.name, links = row.links, expanded = row.expanded,
                                     playing = currentId != null && currentId in ids,
                                     selecting = selecting, selected = ids.all { it in selected },
-                                    onClick = { if (selecting) toggleIds(ids) else onToggleSection(row.key) },
+                                    // a channel with a single link plays it straight away; with several it unfolds
+                                    onClick = { if (selecting) toggleIds(ids) else if (row.links.size == 1) onPlay(row.links.first()) else onToggleSection(row.key) },
                                     onPlayBest = {
                                         if (selecting) toggleIds(ids)
                                         else onPlay(row.links.sortedWith(compareByDescending<StreamItem> { it.verified }.thenBy { it.failures }.thenByDescending { it.speed }).first())
