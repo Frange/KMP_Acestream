@@ -75,8 +75,8 @@ class Relay(
     private fun command(): List<String> {
         val c = mutableListOf(ffmpeg.absolutePath, "-hide_banner", "-loglevel", "warning", "-nostdin")
         if (mosaic) {
-            // Independent live inputs: stamp frames with the wall clock so both line up
-            urls.forEach { c += listOf("-use_wallclock_as_timestamps", "1", "-i", it) }
+            // -re reads each input at its own pace, so a backlog of segments is not replayed at full speed
+            urls.forEach { c += listOf("-re", "-i", it) }
             val cell = "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2:black"
             c += listOf(
                 "-filter_complex",
@@ -88,7 +88,7 @@ class Relay(
                 "-c:a", "aac", "-b:a", "128k", "-ac", "2"
             )
         } else {
-            c += listOf("-fflags", "+genpts", "-i", urls.first(), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy")
+            c += listOf("-re", "-fflags", "+genpts", "-i", urls.first(), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy")
         }
         c += listOf("-f", "mpegts", "-mpegts_flags", "+resend_headers", "-pat_period", "0.2", "pipe:1")
         return c
@@ -124,11 +124,18 @@ class Relay(
                 firstServed = true
                 pos -= pos % 188
                 ex.responseBody.use { out ->
-                    val buf = ByteArray(64 * 1024)
+                    val buf = ByteArray(16 * 1024)
+                    // The TV must not be fed faster than the video plays: after a short head start, hand data out
+                    // at slightly above the stream's own bitrate (a TV that gets it all at once races ahead and stalls)
+                    val t0 = System.nanoTime()
+                    var sent = 0L
                     while (true) {
                         val n = ring.read(pos, buf, buf.size)
                         if (n < 0) break
-                        out.write(buf, 0, n); pos += n
+                        out.write(buf, 0, n); pos += n; sent += n
+                        val rate = maxOf(250_000.0, ring.head / maxOf(1.0, bufferedSeconds())) * 1.3   // bytes per second
+                        val allowed = rate * ((System.nanoTime() - t0) / 1e9 + 4.0)                      // 4 s head start
+                        if (sent > allowed) Thread.sleep(((sent - allowed) / rate * 1000).toLong().coerceIn(1, 500))
                     }
                 }
             } catch (_: Exception) {

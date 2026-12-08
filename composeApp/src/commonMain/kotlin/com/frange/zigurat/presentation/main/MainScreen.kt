@@ -654,6 +654,30 @@ private fun MainScreenContent(
             }
         }
 
+        /** Shown over the video while something is being sent to a TV, with a button to stop it. */
+        val castPill: @Composable BoxScope.() -> Unit = {
+            if (CastClient.active.isNotEmpty()) Row(
+                Modifier.align(Alignment.TopCenter).padding(top = 10.dp).clip(RoundedCornerShape(20.dp))
+                    .background(Color.Black.copy(alpha = 0.78f)).padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppIcons.Cast(VerifiedGreen, 15.dp)
+                Text(t("cast_casting_now"), color = Color.White, fontSize = 12.sp, maxLines = 1)
+                Box(
+                    Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(FailRed.copy(alpha = 0.9f))
+                        .clickable {
+                            scope.launch {
+                                CastClient.active.keys.toList().forEach { id ->
+                                    if ((TvRelay.backend?.stop(id) ?: CastClient.stop(id)).isSuccess) CastClient.active.remove(id)
+                                }
+                            }
+                        }.padding(horizontal = 12.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text(t("cast_stop_now"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+            }
+        }
+
         /** One player, or two sharing the space (side by side when wide, stacked when tall). */
         val player: @Composable (Modifier) -> Unit = { m ->
             val sec = secondary
@@ -724,6 +748,7 @@ private fun MainScreenContent(
                         ) { AppIcons.Fullscreen(Color.White, 18.dp) }
                     }
                 }
+                castPill()
             }
         }
 

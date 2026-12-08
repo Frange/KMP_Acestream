@@ -184,7 +184,9 @@ internal val stringsEs: Map<String, String> = mapOf(
     "cast_ffmpeg_missing" to "Hace falta ffmpeg y no se pudo descargar en este equipo. Instálalo (por ejemplo: winget install ffmpeg) y vuelve a intentarlo.",
     "cast_relay_failed" to "No se pudo preparar el vídeo para la tele",
     "cast_buffer" to "Buffer para la tele",
-    "cast_buffer_help" to "Segundos de reserva al enviar a la tele desde el ordenador. Más segundos = menos microcortes, pero la imagen llega más tarde."
+    "cast_buffer_help" to "Segundos de reserva al enviar a la tele desde el ordenador. Más segundos = menos microcortes, pero la imagen llega más tarde.",
+    "cast_casting_now" to "Enviando a la TV",
+    "cast_stop_now" to "Parar envío"
 )
 
 internal val stringsEn: Map<String, String> = mapOf(
@@ -369,7 +371,9 @@ internal val stringsEn: Map<String, String> = mapOf(
     "cast_ffmpeg_missing" to "ffmpeg is needed and could not be downloaded on this computer. Install it (for example: winget install ffmpeg) and try again.",
     "cast_relay_failed" to "Could not prepare the video for the TV",
     "cast_buffer" to "TV buffer",
-    "cast_buffer_help" to "Seconds of reserve when sending to the TV from the computer. More seconds = fewer micro-cuts, but the picture arrives later."
+    "cast_buffer_help" to "Seconds of reserve when sending to the TV from the computer. More seconds = fewer micro-cuts, but the picture arrives later.",
+    "cast_casting_now" to "Casting to the TV",
+    "cast_stop_now" to "Stop casting"
 )
 
 internal val stringsFr: Map<String, String> = mapOf(
@@ -554,7 +558,9 @@ internal val stringsFr: Map<String, String> = mapOf(
     "cast_ffmpeg_missing" to "ffmpeg est nécessaire et n'a pas pu être téléchargé sur cet ordinateur. Installez-le (par ex. : winget install ffmpeg) et réessayez.",
     "cast_relay_failed" to "Impossible de préparer la vidéo pour la télé",
     "cast_buffer" to "Tampon pour la télé",
-    "cast_buffer_help" to "Secondes de réserve lors de l'envoi à la télé depuis l'ordinateur. Plus de secondes = moins de micro-coupures, mais l'image arrive plus tard."
+    "cast_buffer_help" to "Secondes de réserve lors de l'envoi à la télé depuis l'ordinateur. Plus de secondes = moins de micro-coupures, mais l'image arrive plus tard.",
+    "cast_casting_now" to "Diffusion vers la télé",
+    "cast_stop_now" to "Arrêter l'envoi"
 )
 
 internal val stringsDe: Map<String, String> = mapOf(
@@ -739,7 +745,9 @@ internal val stringsDe: Map<String, String> = mapOf(
     "cast_ffmpeg_missing" to "ffmpeg wird benötigt und konnte auf diesem Computer nicht geladen werden. Installiere es (z. B. winget install ffmpeg) und versuche es erneut.",
     "cast_relay_failed" to "Das Video für den Fernseher konnte nicht vorbereitet werden",
     "cast_buffer" to "Puffer für den Fernseher",
-    "cast_buffer_help" to "Sekunden Reserve beim Senden vom Computer an den Fernseher. Mehr Sekunden = weniger Aussetzer, aber das Bild kommt später."
+    "cast_buffer_help" to "Sekunden Reserve beim Senden vom Computer an den Fernseher. Mehr Sekunden = weniger Aussetzer, aber das Bild kommt später.",
+    "cast_casting_now" to "Wird an den Fernseher gesendet",
+    "cast_stop_now" to "Senden beenden"
 )
 
 internal val stringsIt: Map<String, String> = mapOf(
@@ -924,7 +932,9 @@ internal val stringsIt: Map<String, String> = mapOf(
     "cast_ffmpeg_missing" to "ffmpeg è necessario e non è stato possibile scaricarlo su questo computer. Installalo (ad esempio: winget install ffmpeg) e riprova.",
     "cast_relay_failed" to "Impossibile preparare il video per la TV",
     "cast_buffer" to "Buffer per la TV",
-    "cast_buffer_help" to "Secondi di riserva quando si invia alla TV dal computer. Più secondi = meno micro-interruzioni, ma l'immagine arriva più tardi."
+    "cast_buffer_help" to "Secondi di riserva quando si invia alla TV dal computer. Più secondi = meno micro-interruzioni, ma l'immagine arriva più tardi.",
+    "cast_casting_now" to "Invio alla TV",
+    "cast_stop_now" to "Ferma l'invio"
 )
 
 internal val stringsPt: Map<String, String> = mapOf(
@@ -1109,6 +1119,8 @@ internal val stringsPt: Map<String, String> = mapOf(
     "cast_ffmpeg_missing" to "O ffmpeg é necessário e não pôde ser baixado neste computador. Instale-o (por exemplo: winget install ffmpeg) e tente de novo.",
     "cast_relay_failed" to "Não foi possível preparar o vídeo para a TV",
     "cast_buffer" to "Buffer para a TV",
-    "cast_buffer_help" to "Segundos de reserva ao enviar para a TV a partir do computador. Mais segundos = menos microcortes, mas a imagem chega mais tarde."
+    "cast_buffer_help" to "Segundos de reserva ao enviar para a TV a partir do computador. Mais segundos = menos microcortes, mas a imagem chega mais tarde.",
+    "cast_casting_now" to "Enviando para a TV",
+    "cast_stop_now" to "Parar envio"
 )
 
