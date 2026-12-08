@@ -1693,6 +1693,8 @@ internal fun Sidebar(
                                     },
                                     onToggleFavorite = { onToggleChannelFavorite(row.links) },
                                     onLongClick = startSelect,
+                                    // its only link is not listed below, so the channel itself offers "watch as second video"
+                                    onAddSecond = row.links.singleOrNull()?.takeIf { canAddSecond && it.id != currentId }?.let { l -> { onAddSecond(l) } },
                                     onEdit = { onEditChannel(row.links) },
                                     onDelete = { onDeleteMany(ids) }
                                 )
@@ -1770,7 +1772,8 @@ private fun ChanRow(
     name: String, links: List<StreamItem>, expanded: Boolean, playing: Boolean,
     selecting: Boolean, selected: Boolean,
     onClick: () -> Unit, onPlayBest: () -> Unit, onToggleFavorite: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit = {},
+    onAddSecond: (() -> Unit)? = null
 ) {
     var menu by remember { mutableStateOf(false) }
     val logo = links.firstOrNull { it.logo.isNotBlank() }?.logo.orEmpty()
@@ -1807,6 +1810,9 @@ private fun ChanRow(
             }
         }
         if (!selecting) {
+            if (onAddSecond != null) IconTap(onAddSecond) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) { AppIcons.Plus(Color.White, 13.dp) }
+            }
             IconTap(onPlayBest) { AppIcons.Play(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
             IconTap(onToggleFavorite) {
                 AppIcons.Star(if (favorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, favorite, 17.dp)
