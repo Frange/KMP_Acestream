@@ -544,6 +544,11 @@ private fun MainScreenContent(
                 language = language, onLanguage = { language = it },
                 onDownload = { syncDown(manual = true) },
                 onUpload = { syncUp() },
+                onOrganize = {
+                    val r = ChannelOrganizer.organize(library)
+                    saveLibrary(r.items)
+                    syncStatus = t("organize_done", r.channels, r.items.size)
+                },
                 onBack = { showSettings = false }
             )
             return
@@ -568,7 +573,7 @@ private fun MainScreenContent(
                         )
                         mergeFlags(joined, known[n.id]).copy(isFavorite = n.isFavorite || n.id in favs)
                     }
-                    saveLibrary(if (replace) merged else (library + merged.filter { n -> library.none { it.id == n.id } }))
+                    saveLibrary(ChannelOrganizer.organize(if (replace) merged else (library + merged.filter { n -> library.none { it.id == n.id } })).items)
                     tab = 0; groupFilter = null; query = ""
                     showImport = false
                 }

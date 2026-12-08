@@ -175,7 +175,9 @@ internal val stringsEs: Map<String, String> = mapOf(
     "merge_title" to "Unir en un canal",
     "move_link_title" to "Mover enlace a otro canal",
     "merge_help" to "Los {0} enlaces elegidos pasan a ser enlaces de este canal. Escribe un nombre nuevo o toca uno existente.",
-    "move_to_channel" to "Mover a otro canal…"
+    "move_to_channel" to "Mover a otro canal…",
+    "organize_btn" to "Organizar canales (unir variantes)",
+    "organize_done" to "Canales organizados: {0} canales, {1} enlaces"
 )
 
 internal val stringsEn: Map<String, String> = mapOf(
@@ -351,7 +353,9 @@ internal val stringsEn: Map<String, String> = mapOf(
     "merge_title" to "Merge into one channel",
     "move_link_title" to "Move link to another channel",
     "merge_help" to "The {0} chosen links become links of this channel. Type a new name or tap an existing one.",
-    "move_to_channel" to "Move to another channel…"
+    "move_to_channel" to "Move to another channel…",
+    "organize_btn" to "Organize channels (join variants)",
+    "organize_done" to "Channels organized: {0} channels, {1} links"
 )
 
 internal val stringsFr: Map<String, String> = mapOf(
@@ -527,7 +531,9 @@ internal val stringsFr: Map<String, String> = mapOf(
     "merge_title" to "Fusionner en une chaîne",
     "move_link_title" to "Déplacer le lien vers une autre chaîne",
     "merge_help" to "Les {0} liens choisis deviennent des liens de cette chaîne. Saisissez un nouveau nom ou touchez un existant.",
-    "move_to_channel" to "Déplacer vers une autre chaîne…"
+    "move_to_channel" to "Déplacer vers une autre chaîne…",
+    "organize_btn" to "Organiser les chaînes (regrouper)",
+    "organize_done" to "Chaînes organisées : {0} chaînes, {1} liens"
 )
 
 internal val stringsDe: Map<String, String> = mapOf(
@@ -703,7 +709,9 @@ internal val stringsDe: Map<String, String> = mapOf(
     "merge_title" to "In einem Kanal zusammenführen",
     "move_link_title" to "Link in anderen Kanal verschieben",
     "merge_help" to "Die {0} gewählten Links werden Links dieses Kanals. Neuen Namen eingeben oder einen vorhandenen antippen.",
-    "move_to_channel" to "In anderen Kanal verschieben…"
+    "move_to_channel" to "In anderen Kanal verschieben…",
+    "organize_btn" to "Kanäle ordnen (Varianten zusammenführen)",
+    "organize_done" to "Kanäle geordnet: {0} Kanäle, {1} Links"
 )
 
 internal val stringsIt: Map<String, String> = mapOf(
@@ -879,7 +887,9 @@ internal val stringsIt: Map<String, String> = mapOf(
     "merge_title" to "Unisci in un canale",
     "move_link_title" to "Sposta il link in un altro canale",
     "merge_help" to "I {0} link scelti diventano link di questo canale. Scrivi un nuovo nome o tocca uno esistente.",
-    "move_to_channel" to "Sposta in un altro canale…"
+    "move_to_channel" to "Sposta in un altro canale…",
+    "organize_btn" to "Organizza i canali (unisci varianti)",
+    "organize_done" to "Canali organizzati: {0} canali, {1} link"
 )
 
 internal val stringsPt: Map<String, String> = mapOf(
@@ -1055,6 +1065,8 @@ internal val stringsPt: Map<String, String> = mapOf(
     "merge_title" to "Juntar em um canal",
     "move_link_title" to "Mover link para outro canal",
     "merge_help" to "Os {0} links escolhidos passam a ser links deste canal. Digite um nome novo ou toque em um existente.",
-    "move_to_channel" to "Mover para outro canal…"
+    "move_to_channel" to "Mover para outro canal…",
+    "organize_btn" to "Organizar canais (juntar variantes)",
+    "organize_done" to "Canais organizados: {0} canais, {1} links"
 )
 

@@ -38,6 +38,7 @@ fun SettingsScreen(
     onLanguage: (String) -> Unit,
     onDownload: () -> Unit,
     onUpload: () -> Unit,
+    onOrganize: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -114,6 +115,7 @@ fun SettingsScreen(
                     Text(t("settings_upload"))
                 }
             }
+            OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
             if (remoteUpdatedAt > 0) Text(t("server_list_date", LibrarySync.formatDate(remoteUpdatedAt)), fontSize = 12.sp, color = muted)
             if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = if (status.startsWith("✕")) MaterialTheme.colorScheme.error else muted)
 
