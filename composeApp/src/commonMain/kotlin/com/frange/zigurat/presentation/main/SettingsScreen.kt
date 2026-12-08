@@ -49,6 +49,10 @@ fun SettingsScreen(
     checking: Boolean = false,
     checkLabel: String = "",
     onCheckLinks: () -> Unit = {},
+    autoCheck: Boolean = true,
+    onAutoCheck: (Boolean) -> Unit = {},
+    uploadPassword: String = "mkmk",
+    onUploadPassword: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -82,10 +86,34 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (password == "mkmk") { askPassword = false; password = ""; onUpload() } else passwordBad = true
+                    if (password == uploadPassword) { askPassword = false; password = ""; onUpload() } else passwordBad = true
                 }) { Text(t("accept")) }
             },
             dismissButton = { TextButton(onClick = { askPassword = false; password = "" }) { Text(t("cancel")) } }
+        )
+
+        var changePw by remember { mutableStateOf(false) }
+        var oldPw by remember { mutableStateOf("") }
+        var newPw by remember { mutableStateOf("") }
+        var changeBad by remember { mutableStateOf(false) }
+        var tabIdx by remember { mutableStateOf(0) }
+        if (changePw) AlertDialog(
+            onDismissRequest = { changePw = false },
+            title = { Text(t("pw_change")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val hide = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                    OutlinedTextField(oldPw, { oldPw = it; changeBad = false }, singleLine = true, label = { Text(t("pw_current")) }, visualTransformation = hide, isError = changeBad)
+                    OutlinedTextField(newPw, { newPw = it }, singleLine = true, label = { Text(t("pw_new")) }, visualTransformation = hide)
+                    if (changeBad) Text(t("upload_password_bad"), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = newPw.isNotBlank(), onClick = {
+                    if (oldPw == uploadPassword) { onUploadPassword(newPw); changePw = false } else changeBad = true
+                }) { Text(t("accept")) }
+            },
+            dismissButton = { TextButton(onClick = { changePw = false }) { Text(t("cancel")) } }
         )
 
         @Composable
@@ -109,59 +137,74 @@ fun SettingsScreen(
             }
 
         val canSync = !busy && LibrarySync.urlFor(host) != null
-        val left: @Composable ColumnScope.() -> Unit = {
-            card { title(t("settings_language"))
-            chips {
-                I18n.languages.forEach { (code, label) ->
-                    FilterChip(selected = language == code, onClick = { onLanguage(code) }, label = { Text(label) })
-                }
-            } }
-            card { title(t("settings_buffer"))
-            chips {
-                FilterChip(selected = autoBuffer, onClick = { onBuffer(null, true) }, label = { Text(t("buffer_auto", bufferSeconds)) })
-                listOf(3, 6, 10, 15, 20, 30).forEach { sec ->
-                    FilterChip(selected = !autoBuffer && bufferSeconds == sec, onClick = { onBuffer(sec, false) }, label = { Text("$sec s") })
-                }
-            }
-            }
-            card {
-            title(t("settings_cast"))
-            toggle(t("settings_cast_toggle"), castEnabled, onCastEnabled)
-            if (TvRelay.backend != null) {
-                title(t("cast_buffer"))
-                chips {
-                    listOf(5, 10, 15, 20, 30, 45).forEach { sec ->
-                        FilterChip(selected = castBuffer == sec, onClick = { onCastBuffer(sec) }, label = { Text("$sec s") })
-                    }
-                }
-            }
-            }
-        }
-        val right: @Composable ColumnScope.() -> Unit = {
-            card { title(t("settings_shared"))
-            CompactField(host, onHost, "192.168.1.7", Modifier.fillMaxWidth())
-            toggle(t("settings_autosync"), autoSync, onAutoSync)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onDownload, enabled = canSync) { Text(t("sync_download")) }
-                OutlinedButton(onClick = { password = ""; passwordBad = false; askPassword = true }, enabled = canSync) { Text(t("settings_upload")) }
-                OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
-            }
-            }
-            card {
-                OutlinedButton(onClick = onCheckLinks) { Text(checkLabel) }
-            if (remoteUpdatedAt > 0) Text(t("server_list_date", LibrarySync.formatDate(remoteUpdatedAt)), fontSize = 12.sp, color = muted)
-            if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = if (status.startsWith("✕")) MaterialTheme.colorScheme.error else muted)
-            }
+        val tabs = buildList {
+            add(t("tab_general"))
+            if (TvRelay.backend != null || true) add(t("tab_tv"))
+            add(t("tab_server"))
         }
 
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val wide = maxWidth >= 720.dp
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (wide) Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), content = left)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), content = right)
-                } else {
-                    left(); HorizontalDivider(); right()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            tabs.forEachIndexed { i, label ->
+                FilterChip(selected = tabIdx == i, onClick = { tabIdx = i }, label = { Text(label) })
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (tabIdx) {
+                0 -> {
+                    card {
+                        title(t("settings_language"))
+                        chips {
+                            I18n.languages.forEach { (code, label) ->
+                                FilterChip(selected = language == code, onClick = { onLanguage(code) }, label = { Text(label) })
+                            }
+                        }
+                    }
+                    card {
+                        title(t("settings_buffer"))
+                        chips {
+                            FilterChip(selected = autoBuffer, onClick = { onBuffer(null, true) }, label = { Text(t("buffer_auto", bufferSeconds)) })
+                            listOf(3, 6, 10, 15, 20, 30).forEach { sec ->
+                                FilterChip(selected = !autoBuffer && bufferSeconds == sec, onClick = { onBuffer(sec, false) }, label = { Text("$sec s") })
+                            }
+                        }
+                    }
+                }
+                1 -> card {
+                    title(t("settings_cast"))
+                    toggle(t("settings_cast_toggle"), castEnabled, onCastEnabled)
+                    if (TvRelay.backend != null) {
+                        title(t("cast_buffer"))
+                        chips {
+                            listOf(5, 10, 15, 20, 30, 45).forEach { sec ->
+                                FilterChip(selected = castBuffer == sec, onClick = { onCastBuffer(sec) }, label = { Text("$sec s") })
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    card {
+                        title(t("settings_shared"))
+                        CompactField(host, onHost, "192.168.1.7", Modifier.fillMaxWidth())
+                        toggle(t("settings_autosync"), autoSync, onAutoSync)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = onDownload, enabled = canSync) { Text(t("sync_download")) }
+                            OutlinedButton(onClick = { password = ""; passwordBad = false; askPassword = true }, enabled = canSync) { Text(t("settings_upload")) }
+                            OutlinedButton(onClick = { oldPw = ""; newPw = ""; changeBad = false; changePw = true }) { Text(t("pw_change_btn")) }
+                        }
+                        if (remoteUpdatedAt > 0) Text(t("server_list_date", LibrarySync.formatDate(remoteUpdatedAt)), fontSize = 12.sp, color = muted)
+                        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = if (status.startsWith("✕")) MaterialTheme.colorScheme.error else muted)
+                    }
+                    card {
+                        title(t("check_title"))
+                        toggle(t("check_auto"), autoCheck, onAutoCheck)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onCheckLinks) { Text(checkLabel) }
+                            OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
+                        }
+                    }
                 }
             }
         }

@@ -28,7 +28,12 @@ data class UiPrefs(
     /** Seconds of reserve when the app re-streams a video to a TV. */
     val castBufferSeconds: Int = 15,
     /** Download new versions as soon as they are found (desktop). */
-    val autoUpdate: Boolean = true
+    val autoUpdate: Boolean = true,
+    /** Test untried (and failed) links in the background; [autoCheckAt] is when that last ran. */
+    val autoCheck: Boolean = true,
+    val autoCheckAt: Long = 0,
+    /** Asked before uploading the list to the server. */
+    val uploadPassword: String = "mkmk"
 )
 
 /** Name of the channel a link belongs to. */
@@ -81,7 +86,8 @@ object StreamFavoritesManager {
                 logo = prev.logo.ifBlank { it.logo },
                 channel = prev.channel.ifBlank { it.channel },
                 verified = prev.verified || it.verified,
-                failures = if (prev.verified || it.verified) 0 else minOf(prev.failures, it.failures)
+                failures = if (prev.verified || it.verified) 0 else minOf(prev.failures, it.failures),
+                speed = maxOf(prev.speed, it.speed)
             )
         }
         return byId.values.toList()

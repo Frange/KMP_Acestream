@@ -109,26 +109,31 @@ class MainViewModel(
      * Checks a link without showing any video: asks the engine for the stream and waits (up to ~25 s) for it to find
      * peers or start downloading, then closes the session. True = alive, false = unreachable / no source found.
      */
-    suspend fun probe(contentId: String): Boolean {
-        if (!engineHealthy()) return false
-        val info = (engineRepository.getStreamUrl(contentId.trim()) as? Result.Success)?.data ?: return false
+    suspend fun probe(contentId: String): Int? {
+        if (!engineHealthy()) return null
+        val info = (engineRepository.getStreamUrl(contentId.trim()) as? Result.Success)?.data ?: return null
         val client = info.commandUrl?.let { TimeshiftClient(it) }
         try {
-            val stat = info.statUrl ?: return true
-            repeat(25) {
-                val alive = withContext(Dispatchers.IO) {
+            val stat = info.statUrl ?: return 0
+            var aliveAt = -1
+            var best = 0
+            repeat(30) { i ->
+                val speed = withContext(Dispatchers.IO) {
                     try {
                         val c = URL(stat).openConnection().apply { connectTimeout = 1500; readTimeout = 1500 }
                         val r = Json.parseToJsonElement(c.getInputStream().bufferedReader().use { it.readText() })
                             .jsonObject["response"] as? JsonObject
                         fun num(k: String) = (r?.get(k) as? JsonPrimitive)?.doubleOrNull ?: 0.0
-                        (r?.get("status") as? JsonPrimitive)?.content == "dl" || num("peers") > 0 || num("downloaded") > 0 || num("speed_down") > 0
-                    } catch (_: Exception) { false }
+                        val up = (r?.get("status") as? JsonPrimitive)?.content == "dl" || num("peers") > 0 || num("downloaded") > 0 || num("speed_down") > 0
+                        if (up) num("speed_down").toInt() else -1
+                    } catch (_: Exception) { -1 }
                 }
-                if (alive) return true
+                if (speed >= 0) { if (aliveAt < 0) aliveAt = i; best = maxOf(best, speed) }
+                // once alive, sample a few more seconds to get a real speed
+                if (aliveAt >= 0 && (i - aliveAt >= 4 || best > 0 && i - aliveAt >= 2)) return best
                 delay(1000)
             }
-            return false
+            return if (aliveAt >= 0) best else null
         } finally {
             if (client != null) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { client.stop() }
         }

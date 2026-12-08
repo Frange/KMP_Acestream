@@ -64,7 +64,8 @@ object StreamImporter {
             logo = str(LOGO_KEYS)?.trim().orEmpty(),
             isFavorite = (obj["favorite"] as? JsonPrimitive)?.contentOrNull == "true",
             verified = (obj["verified"] as? JsonPrimitive)?.contentOrNull == "true",
-            failures = (obj["failures"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+            failures = (obj["failures"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            speed = (obj["speed"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         )
     }
 

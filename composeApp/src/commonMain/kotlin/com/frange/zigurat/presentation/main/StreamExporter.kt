@@ -36,6 +36,7 @@ object StreamExporter {
                         if (c.isFavorite) put("favorite", true)
                         if (c.verified) put("verified", true)
                         if (c.failures > 0) put("failures", c.failures)
+                        if (c.speed > 0) put("speed", c.speed)
                     })
                 }
             })

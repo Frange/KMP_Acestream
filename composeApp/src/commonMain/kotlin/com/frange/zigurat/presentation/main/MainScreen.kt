@@ -93,7 +93,7 @@ private val AppColors = darkColorScheme(
  */
 private fun mergeFlags(incoming: StreamItem, local: StreamItem?): StreamItem =
     if (incoming.verified || incoming.failures > 0 || local == null) incoming
-    else incoming.copy(verified = local.verified, failures = local.failures)
+    else incoming.copy(verified = local.verified, failures = local.failures, speed = maxOf(incoming.speed, local.speed))
 
 private fun getInitialStreamList(): List<StreamItem> = StreamFavoritesManager.loadFavorites()
 
@@ -191,6 +191,9 @@ private fun MainScreenContent(
         var sidebarWidth by remember { mutableStateOf(initialUi.sidebarWidth.coerceIn(260, 800)) }
         var castBuffer by remember { mutableStateOf(initialUi.castBufferSeconds.coerceIn(3, 60)) }
         var autoUpdate by remember { mutableStateOf(initialUi.autoUpdate) }
+        var autoCheck by remember { mutableStateOf(initialUi.autoCheck) }
+        var autoCheckAt by remember { mutableStateOf(initialUi.autoCheckAt) }
+        var uploadPassword by remember { mutableStateOf(initialUi.uploadPassword) }
         var updateProgress by remember { mutableStateOf<Int?>(null) }
         var updateReady by remember { mutableStateOf<String?>(null) }
         var updateError by remember { mutableStateOf<String?>(null) }
@@ -264,9 +267,9 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer, autoUpdate) {
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer, autoUpdate, autoCheck, autoCheckAt, uploadPassword) {
             StreamFavoritesManager.saveUi(
-                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer, autoUpdate)
+                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer, autoUpdate, autoCheck, autoCheckAt, uploadPassword)
             )
         }
         LaunchedEffect(language) { I18n.lang = language }
@@ -435,11 +438,11 @@ private fun MainScreenContent(
             saveRecents(listOf(item) + recents.filter { it.id != clean })
         }
 
-        fun markVerified(id: String) {
+        fun markVerified(id: String, speed: Int = 0) {
             fun mark(l: List<StreamItem>) =
-                l.map { if (it.id == id && (!it.verified || it.failures > 0)) it.copy(verified = true, failures = 0) else it }
-            if (library.any { it.id == id && (!it.verified || it.failures > 0) }) { saveLibrary(mark(library)); resultsTick++ }
-            if (recents.any { it.id == id && (!it.verified || it.failures > 0) }) saveRecents(mark(recents))
+                l.map { if (it.id == id && (!it.verified || it.failures > 0 || (speed > 0 && it.speed != speed))) it.copy(verified = true, failures = 0, speed = if (speed > 0) speed else it.speed) else it }
+            if (library.any { it.id == id && (!it.verified || it.failures > 0 || (speed > 0 && it.speed != speed)) }) { saveLibrary(mark(library)); resultsTick++ }
+            if (recents.any { it.id == id && (!it.verified || it.failures > 0 || (speed > 0 && it.speed != speed)) }) saveRecents(mark(recents))
         }
 
         fun markFailed(id: String) {
@@ -451,21 +454,34 @@ private fun MainScreenContent(
         var checkJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         var checkDone by remember { mutableIntStateOf(0) }
         var checkTotal by remember { mutableIntStateOf(0) }
-        /** Tests every link that has never been tried, one at a time and without loading video. */
-        fun toggleLinkCheck() {
-            if (checkJob != null) { checkJob?.cancel(); checkJob = null; return }
-            val ids = library.filter { !it.verified && it.failures == 0 }.map { it.id }.distinct()
-            if (ids.isEmpty()) { syncStatus = t("check_none"); return }
+        /** Tests links one at a time, without loading video. [retryFailed] also re-tests the ones marked with an X. */
+        fun startLinkCheck(retryFailed: Boolean, manual: Boolean) {
+            if (checkJob != null) return
+            val ids = library.filter { !it.verified && (it.failures == 0 || retryFailed) }.map { it.id }.distinct()
+            if (ids.isEmpty()) { if (manual) syncStatus = t("check_none"); return }
             checkTotal = ids.size; checkDone = 0
+            autoCheckAt = System.currentTimeMillis()
             checkJob = scope.launch {
                 try {
                     for (id in ids) {
                         // never compete with something the user is watching
                         while (viewModel.uiState.value !is MainUiState.Idle) kotlinx.coroutines.delay(2000)
-                        if (viewModel.probe(id)) markVerified(id) else markFailed(id)
+                        val speed = viewModel.probe(id)
+                        val wasFailed = library.any { it.id == id && it.failures > 0 }
+                        if (speed != null) markVerified(id, speed) else if (!wasFailed) markFailed(id)
                         checkDone++
                     }
                 } finally { checkJob = null }
+            }
+        }
+        fun toggleLinkCheck() {
+            if (checkJob != null) { checkJob?.cancel(); checkJob = null } else startLinkCheck(retryFailed = true, manual = true)
+        }
+        // Background check: once the list is loaded, and again every 12 hours while the app stays open
+        LaunchedEffect(autoCheck, library.isNotEmpty()) {
+            while (autoCheck && library.isNotEmpty()) {
+                if (System.currentTimeMillis() - autoCheckAt > 12 * 3600_000L) startLinkCheck(retryFailed = true, manual = false)
+                kotlinx.coroutines.delay(30 * 60_000L)
             }
         }
 
@@ -607,6 +623,8 @@ private fun MainScreenContent(
                 language = language, onLanguage = { language = it }, newVersion = update?.version,
                 checking = checkJob != null, checkLabel = if (checkJob != null) t("check_stop", checkDone, checkTotal) else t("check_links"),
                 onCheckLinks = ::toggleLinkCheck,
+                autoCheck = autoCheck, onAutoCheck = { autoCheck = it },
+                uploadPassword = uploadPassword, onUploadPassword = { uploadPassword = it },
                 castBuffer = castBuffer, onCastBuffer = { castBuffer = it },
                 autoUpdate = autoUpdate, onAutoUpdate = { autoUpdate = it }, showAutoUpdate = selfUpdate != null,
                 onDownload = { syncDown(manual = true) },
@@ -1589,7 +1607,7 @@ internal fun Sidebar(
                                     onClick = { if (selecting) toggleIds(ids) else onToggleSection(row.key) },
                                     onPlayBest = {
                                         if (selecting) toggleIds(ids)
-                                        else onPlay(row.links.sortedWith(compareByDescending<StreamItem> { it.verified }.thenBy { it.failures }).first())
+                                        else onPlay(row.links.sortedWith(compareByDescending<StreamItem> { it.verified }.thenBy { it.failures }.thenByDescending { it.speed }).first())
                                     },
                                     onToggleFavorite = { onToggleChannelFavorite(row.links) },
                                     onLongClick = startSelect,
