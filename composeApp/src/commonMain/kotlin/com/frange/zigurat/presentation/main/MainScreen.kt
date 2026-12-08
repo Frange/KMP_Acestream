@@ -454,10 +454,18 @@ private fun MainScreenContent(
         var checkJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         var checkDone by remember { mutableIntStateOf(0) }
         var checkTotal by remember { mutableIntStateOf(0) }
+        /** A link answered the check: remember its speed and drop old X marks, without granting the tick. */
+        fun markAlive(id: String, speed: Int) {
+            fun mark(l: List<StreamItem>) = l.map { if (it.id == id) it.copy(failures = 0, speed = maxOf(speed, 1)) else it }
+            if (library.any { it.id == id }) { saveLibrary(mark(library)); resultsTick++ }
+            if (recents.any { it.id == id }) saveRecents(mark(recents))
+        }
+
         /** Tests links one at a time, without loading video. [retryFailed] also re-tests the ones marked with an X. */
         fun startLinkCheck(retryFailed: Boolean, manual: Boolean) {
             if (checkJob != null) return
-            val ids = library.filter { !it.verified && (it.failures == 0 || retryFailed) }.map { it.id }.distinct()
+            // links already seen alive (speed known) are not re-tested; failed ones are, when asked to
+            val ids = library.filter { !it.verified && if (it.failures > 0) retryFailed else it.speed == 0 }.map { it.id }.distinct()
             if (ids.isEmpty()) { if (manual) syncStatus = t("check_none"); return }
             checkTotal = ids.size; checkDone = 0
             autoCheckAt = System.currentTimeMillis()
@@ -468,7 +476,8 @@ private fun MainScreenContent(
                         while (viewModel.uiState.value !is MainUiState.Idle) kotlinx.coroutines.delay(2000)
                         val speed = viewModel.probe(id)
                         val wasFailed = library.any { it.id == id && it.failures > 0 }
-                        if (speed != null) markVerified(id, speed) else if (!wasFailed) markFailed(id)
+                        // Alive is not the same as playable: only really playing a link earns the tick (markVerified)
+                        if (speed != null) markAlive(id, speed) else if (!wasFailed) markFailed(id)
                         checkDone++
                     }
                 } finally { checkJob = null }
