@@ -448,6 +448,27 @@ private fun MainScreenContent(
             if (recents.any { it.id == id }) saveRecents(mark(recents))
         }
 
+        var checkJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+        var checkDone by remember { mutableIntStateOf(0) }
+        var checkTotal by remember { mutableIntStateOf(0) }
+        /** Tests every link that has never been tried, one at a time and without loading video. */
+        fun toggleLinkCheck() {
+            if (checkJob != null) { checkJob?.cancel(); checkJob = null; return }
+            val ids = library.filter { !it.verified && it.failures == 0 }.map { it.id }.distinct()
+            if (ids.isEmpty()) { syncStatus = t("check_none"); return }
+            checkTotal = ids.size; checkDone = 0
+            checkJob = scope.launch {
+                try {
+                    for (id in ids) {
+                        // never compete with something the user is watching
+                        while (viewModel.uiState.value !is MainUiState.Idle) kotlinx.coroutines.delay(2000)
+                        if (viewModel.probe(id)) markVerified(id) else markFailed(id)
+                        checkDone++
+                    }
+                } finally { checkJob = null }
+            }
+        }
+
         fun toggleFavorite(item: StreamItem) {
             val now = !(library.find { it.id == item.id }?.isFavorite ?: item.isFavorite)
             val inLib = library.any { it.id == item.id }
@@ -577,6 +598,8 @@ private fun MainScreenContent(
                 onCheckUpdate = { updateScope.launch { runUpdateCheck(manual = true) } },
                 onBuffer = { secs, auto -> autoBuffer = auto; if (secs != null) bufferSeconds = secs },
                 language = language, onLanguage = { language = it }, newVersion = update?.version,
+                checking = checkJob != null, checkLabel = if (checkJob != null) t("check_stop", checkDone, checkTotal) else t("check_links"),
+                onCheckLinks = ::toggleLinkCheck,
                 castBuffer = castBuffer, onCastBuffer = { castBuffer = it },
                 autoUpdate = autoUpdate, onAutoUpdate = { autoUpdate = it }, showAutoUpdate = selfUpdate != null,
                 onDownload = { syncDown(manual = true) },

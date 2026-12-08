@@ -105,6 +105,35 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Checks a link without showing any video: asks the engine for the stream and waits (up to ~25 s) for it to find
+     * peers or start downloading, then closes the session. True = alive, false = unreachable / no source found.
+     */
+    suspend fun probe(contentId: String): Boolean {
+        if (!engineHealthy()) return false
+        val info = (engineRepository.getStreamUrl(contentId.trim()) as? Result.Success)?.data ?: return false
+        val client = info.commandUrl?.let { TimeshiftClient(it) }
+        try {
+            val stat = info.statUrl ?: return true
+            repeat(25) {
+                val alive = withContext(Dispatchers.IO) {
+                    try {
+                        val c = URL(stat).openConnection().apply { connectTimeout = 1500; readTimeout = 1500 }
+                        val r = Json.parseToJsonElement(c.getInputStream().bufferedReader().use { it.readText() })
+                            .jsonObject["response"] as? JsonObject
+                        fun num(k: String) = (r?.get(k) as? JsonPrimitive)?.doubleOrNull ?: 0.0
+                        (r?.get("status") as? JsonPrimitive)?.content == "dl" || num("peers") > 0 || num("downloaded") > 0 || num("speed_down") > 0
+                    } catch (_: Exception) { false }
+                }
+                if (alive) return true
+                delay(1000)
+            }
+            return false
+        } finally {
+            if (client != null) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { client.stop() }
+        }
+    }
+
     private suspend fun engineHealthy(): Boolean = withContext(Dispatchers.IO) {
         try {
             val c = URL("http://127.0.0.1:6878/healthz").openConnection() as java.net.HttpURLConnection

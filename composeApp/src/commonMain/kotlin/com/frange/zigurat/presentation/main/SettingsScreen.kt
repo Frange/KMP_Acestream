@@ -46,6 +46,9 @@ fun SettingsScreen(
     onUpload: () -> Unit,
     onOrganize: () -> Unit = {},
     newVersion: String? = null,
+    checking: Boolean = false,
+    checkLabel: String = "",
+    onCheckLinks: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -134,6 +137,7 @@ fun SettingsScreen(
                 OutlinedButton(onClick = { password = ""; passwordBad = false; askPassword = true }, enabled = canSync) { Text(t("settings_upload")) }
                 OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
             }
+            OutlinedButton(onClick = onCheckLinks) { Text(checkLabel) }
             if (remoteUpdatedAt > 0) Text(t("server_list_date", LibrarySync.formatDate(remoteUpdatedAt)), fontSize = 12.sp, color = muted)
             if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = if (status.startsWith("✕")) MaterialTheme.colorScheme.error else muted)
         }
