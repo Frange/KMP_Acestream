@@ -38,7 +38,9 @@ fun ConnectionOverlay(
     stats: EngineStats,
     reconnect: Int = 0,
     onCancel: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** A plain web stream: there is no engine, so the engine steps are not shown. */
+    direct: Boolean = false
 ) {
     val hasPeers = stats.peersCount > 0
     val hasData = stats.downloadedBytes > 0 || stats.downloadSpeedKbps > 0
@@ -57,7 +59,7 @@ fun ConnectionOverlay(
     )
     val current = steps.indexOfFirst { !it.done }
 
-    val warning = when {
+    val warning = if (direct) null else when {
         !engineUp && elapsedSec >= 8 -> t("conn_engine_down")
         resolving && engineUp && elapsedSec >= 20 -> t("conn_slow")
         engineReady && !hasPeers && elapsedSec >= 45 ->
@@ -78,7 +80,7 @@ fun ConnectionOverlay(
         CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
         Text(if (reconnect > 0) t("reconnecting", reconnect, elapsedSec) else t("connecting", elapsedSec), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
 
-        Column(
+        if (!direct) Column(
             Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {

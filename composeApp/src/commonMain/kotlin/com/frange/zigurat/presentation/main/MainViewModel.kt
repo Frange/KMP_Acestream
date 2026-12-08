@@ -87,7 +87,12 @@ class MainViewModel(
             // plain stream address: no engine involved
             loadJob?.cancel()
             _engineUp.value = true
-            _uiState.value = MainUiState.Playing(resolveStreamUrl(contentId), null, null)
+            // pass through "loading" so asking for the same address again really restarts the player
+            loadJob = viewModelScope.launch {
+                _uiState.value = MainUiState.Loading
+                delay(250)
+                _uiState.value = MainUiState.Playing(resolveStreamUrl(contentId), null, null)
+            }
             return
         }
 

@@ -588,11 +588,13 @@ private fun MainScreenContent(
 
         /** The stream dropped: ask the engine for it again, up to 3 times, then give up. */
         fun reconnect() {
-            if (currentId.isBlank() || uiState !is MainUiState.Playing || !timeshift.isLive) return
+            if (currentId.isBlank() || uiState !is MainUiState.Playing || (!timeshift.isLive && !isDirectUrl(currentId))) return
             val now = System.currentTimeMillis()
             if (now - lastReconnectAt < 3000) return
             lastReconnectAt = now
             if (reconnects >= 3) {
+                // gave up without ever showing video: the link is bad
+                if (!everRendered && !failureCounted) { failureCounted = true; markFailed(currentId) }
                 viewModel.stopPlayback()
                 lostMessage = t("lost_connection")
                 return
@@ -601,6 +603,13 @@ private fun MainScreenContent(
             startedAt = now
             everRendered = false
             viewModel.playContent(currentId)
+        }
+
+        // A web stream that shows nothing in 15 s is started again (some only answer on a later try); after 3 tries it is bad
+        LaunchedEffect(attempt, reconnects) {
+            if (attempt == 0 || !isDirectUrl(currentId)) return@LaunchedEffect
+            kotlinx.coroutines.delay(15_000)
+            if (!everRendered && uiState is MainUiState.Playing) reconnect()
         }
 
         // A source that disappears while watching (no peers and no data) also triggers a reconnect
@@ -729,7 +738,7 @@ private fun MainScreenContent(
                     is MainUiState.Idle -> if (lostMessage != null) {
                         Text(lostMessage!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(24.dp))
                     } else EmptyPlayer()
-                    is MainUiState.Loading -> ConnectionOverlay(engineUp, true, elapsedSec, stats, reconnects, onCancel = { reconnects = 0; viewModel.stopPlayback() })
+                    is MainUiState.Loading -> ConnectionOverlay(engineUp, true, elapsedSec, stats, reconnects, onCancel = { reconnects = 0; viewModel.stopPlayback() }, direct = isDirectUrl(currentId))
                     is MainUiState.Error -> Text(state.error.toUiText(), color = MaterialTheme.colorScheme.error)
                     is MainUiState.Playing -> {
                         key(state.streamUrl, bufferSeconds) {
@@ -747,7 +756,7 @@ private fun MainScreenContent(
                             )
                         }
                         if (!everRendered) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                            ConnectionOverlay(true, false, elapsedSec, stats, reconnects, onCancel = { reconnects = 0; viewModel.stopPlayback() })
+                            ConnectionOverlay(true, false, elapsedSec, stats, reconnects, onCancel = { reconnects = 0; viewModel.stopPlayback() }, direct = isDirectUrl(currentId))
                         }
                     }
                 }

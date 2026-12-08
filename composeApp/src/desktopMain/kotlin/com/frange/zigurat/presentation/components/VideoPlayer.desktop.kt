@@ -24,7 +24,8 @@ actual fun VideoPlayer(
         if (Platform.isWindows()) add("--avcodec-hw=none") else add("--avcodec-hw=any")
     }
     VlcVideoPlayer(
-        url = url,
+        // web streams go through the local pass-through (VLC cannot read compressed playlists)
+        url = HlsProxy.wrap(url),
         vlcArgs = args,
         networkCachingMs = initialBufferSeconds.coerceAtLeast(1) * 1000,
         onToggleFullScreen = onToggleFullScreen,
