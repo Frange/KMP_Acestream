@@ -703,12 +703,22 @@ private fun MainScreenContent(
                             onClose = { viewModel.stopSecondary() }
                         )
                     }
-                    // One full-screen button for both videos, always visible in the bottom-right corner
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).padding(10.dp).size(36.dp).clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.75f)).clickable(onClick = onToggleFullscreen),
-                        contentAlignment = Alignment.Center
-                    ) { AppIcons.Fullscreen(Color.White, 18.dp) }
+                    // Cast and one full-screen button for both videos, always visible in the bottom-right corner
+                    Row(
+                        Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.75f)).clickable { showCast = true },
+                            contentAlignment = Alignment.Center
+                        ) { AppIcons.Cast(Color.White, 18.dp) }
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.75f)).clickable(onClick = onToggleFullscreen),
+                            contentAlignment = Alignment.Center
+                        ) { AppIcons.Fullscreen(Color.White, 18.dp) }
+                    }
                 }
             }
         }
