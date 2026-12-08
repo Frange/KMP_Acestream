@@ -3,6 +3,7 @@ package com.frange.zigurat.presentation.main
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -222,6 +223,8 @@ private fun MainScreenContent(
         var editName by remember { mutableStateOf("") }
         var editId by remember { mutableStateOf("") }
         var editGroup by remember { mutableStateOf("") }
+        var mergeIds by remember { mutableStateOf<List<String>?>(null) }
+        var mergeName by remember { mutableStateOf("") }
         var editChan by remember { mutableStateOf<List<StreamItem>?>(null) }
         var editChanName by remember { mutableStateOf("") }
         var editChanLogo by remember { mutableStateOf("") }
@@ -787,6 +790,10 @@ private fun MainScreenContent(
                     else saveLibrary(library.filter { it.id !in gone })
                 },
                 onToggleChannelFavorite = ::toggleChannelFavorite,
+                onMerge = { ids ->
+                    mergeIds = ids
+                    mergeName = library.firstOrNull { it.id == ids.firstOrNull() }?.channelName.orEmpty()
+                },
                 onEditChannel = { links ->
                     editChan = links
                     editChanName = links.first().channelName
@@ -920,6 +927,49 @@ private fun MainScreenContent(
             )
         }
 
+        mergeIds?.let { ids ->
+            val idSet = ids.toSet()
+            val names = library.map { it.channelName }.distinctBy { it.lowercase() }
+            AlertDialog(
+                onDismissRequest = { mergeIds = null },
+                title = { Text(t(if (ids.size == 1) "move_link_title" else "merge_title")) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(t("merge_help", ids.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(mergeName, { mergeName = it }, singleLine = true, label = { Text(t("name")) },
+                            modifier = Modifier.fillMaxWidth())
+                        Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            names.filter { mergeName.isBlank() || it.contains(mergeName.trim(), true) }.take(40).forEach { n ->
+                                GroupChip(n, n.equals(mergeName.trim(), true)) { mergeName = n }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(enabled = mergeName.isNotBlank(), onClick = {
+                        val name = mergeName.trim()
+                        val sib = library.firstOrNull { it.id !in idSet && it.channelName.trim().equals(name, true) }
+                        val chosen = library.filter { it.id in idSet }
+                        val group = sib?.group ?: chosen.firstOrNull()?.group.orEmpty()
+                        val logo = sib?.logo?.ifBlank { null } ?: chosen.firstOrNull { it.logo.isNotBlank() }?.logo.orEmpty()
+                        fun upd(l: List<StreamItem>) = l.map {
+                            if (it.id in idSet) it.copy(channel = sib?.channelName ?: name, group = group, logo = it.logo.ifBlank { logo }) else it
+                        }
+                        // keep the channel's links side by side, right after its first link
+                        val moved = upd(library).filter { it.id in idSet }
+                        val rest = upd(library).filter { it.id !in idSet }.toMutableList()
+                        val at = rest.indexOfFirst { it.channelName.trim().equals(name, true) && it.group == group }
+                            .let { i -> if (i < 0) rest.size else (rest.indexOfLast { it.channelName.trim().equals(name, true) && it.group == group } + 1) }
+                        rest.addAll(at, moved)
+                        saveLibrary(rest)
+                        saveRecents(upd(recents))
+                        mergeIds = null
+                    }) { Text(t("merge")) }
+                },
+                dismissButton = { TextButton(onClick = { mergeIds = null }) { Text(t("cancel")) } }
+            )
+        }
+
         editChan?.let { links ->
             val ids = links.map { it.id }.toSet()
             val oldName = links.first().channelName
@@ -1028,7 +1078,9 @@ internal fun Sidebar(
     serverDate: String = "",
     onEditChannel: (List<StreamItem>) -> Unit = {},
     onToggleChannelFavorite: (List<StreamItem>) -> Unit = {},
-    onDeleteMany: (List<String>) -> Unit = {}
+    onDeleteMany: (List<String>) -> Unit = {},
+    /** Gather these links under one channel (asks for its name). */
+    onMerge: (List<String>) -> Unit = {}
 ) {
     val searching = query.isNotBlank()
     var selecting by remember { mutableStateOf(false) }
@@ -1267,6 +1319,9 @@ internal fun Sidebar(
             ) {
                 val allIds = rows.filterIsInstance<SidebarRow.Channel>().map { it.item.id }.distinct()
                 Text(t("selected_n", selected.size), fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(t("merge"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (selected.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Accent,
+                    modifier = Modifier.clickable(enabled = selected.isNotEmpty()) { onMerge(selected.toList()); selecting = false; selected = emptySet() })
                 Text(t("select_all"), fontSize = 12.sp, color = Accent, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { selected = if (allIds.all { it in selected }) emptySet() else allIds.toSet() })
                 Text(t("delete_selected"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
@@ -1375,6 +1430,7 @@ internal fun Sidebar(
                                 linkMode = row.indented,
                                 selecting = selecting, selected = row.item.id in selected,
                                 onSelectToggle = { toggleIds(listOf(row.item.id)) },
+                                onMove = { onMerge(listOf(row.item.id)) },
                                 playing = row.item.id == currentId,
                                 inGroup = row.section.startsWith("g:"),
                                 onAddSecond = if (canAddSecond && row.item.id != currentId) ({ onAddSecond(row.item) }) else null,
@@ -1465,23 +1521,26 @@ private fun ChanRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    name, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    name, maxLines = 2, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                     color = if (playing) Accent else MaterialTheme.colorScheme.onSurface,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (verified) AppIcons.Check(VerifiedGreen, 13.dp)
             }
-            Text(
-                if (links.size == 1) t("link_one") else t("links_n", links.size),
-                maxLines = 1, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    if (links.size == 1) t("link_one") else t("links_n", links.size),
+                    maxLines = 1, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AppIcons.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, expanded, 9.dp)
+            }
         }
         if (!selecting) {
             IconTap(onPlayBest) { AppIcons.Play(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
             IconTap(onToggleFavorite) {
                 AppIcons.Star(if (favorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, favorite, 17.dp)
             }
-            AppIcons.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, expanded, 12.dp)
             Box {
                 IconTap({ menu = true }) { AppIcons.MoreVert(MaterialTheme.colorScheme.onSurfaceVariant, 16.dp) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -1501,7 +1560,8 @@ private fun ChannelRow(
     onAddSecond: (() -> Unit)?,
     onPlay: () -> Unit, onToggleFavorite: () -> Unit, onEdit: () -> Unit, onCopy: () -> Unit,
     onUngroup: () -> Unit, onDelete: () -> Unit,
-    linkMode: Boolean = false, selecting: Boolean = false, selected: Boolean = false, onSelectToggle: () -> Unit = {}
+    linkMode: Boolean = false, selecting: Boolean = false, selected: Boolean = false, onSelectToggle: () -> Unit = {},
+    onMove: () -> Unit = {}
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -1548,6 +1608,7 @@ private fun ChannelRow(
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(t("copy_id")) }, onClick = { menu = false; onCopy() })
                     DropdownMenuItem(text = { Text(t("edit_menu")) }, onClick = { menu = false; onEdit() })
+                    if (linkMode) DropdownMenuItem(text = { Text(t("move_to_channel")) }, onClick = { menu = false; onMove() })
                     if (inGroup && !linkMode) DropdownMenuItem(text = { Text(t("remove_from_group", item.group)) }, onClick = { menu = false; onUngroup() })
                     DropdownMenuItem(
                         text = { Text(if (recentsTab) t("remove_recent") else t("remove_list")) },

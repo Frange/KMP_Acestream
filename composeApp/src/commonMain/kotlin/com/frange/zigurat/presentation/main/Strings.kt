@@ -170,7 +170,12 @@ internal val stringsEs: Map<String, String> = mapOf(
     "delete_channel" to "Eliminar canal y sus enlaces",
     "play_best" to "Reproducir el mejor enlace",
     "import_channel" to "Canal al que se añade",
-    "import_logo_opt" to "Icono (URL, opcional)"
+    "import_logo_opt" to "Icono (URL, opcional)",
+    "merge" to "Unir",
+    "merge_title" to "Unir en un canal",
+    "move_link_title" to "Mover enlace a otro canal",
+    "merge_help" to "Los {0} enlaces elegidos pasan a ser enlaces de este canal. Escribe un nombre nuevo o toca uno existente.",
+    "move_to_channel" to "Mover a otro canal…"
 )
 
 internal val stringsEn: Map<String, String> = mapOf(
@@ -341,7 +346,12 @@ internal val stringsEn: Map<String, String> = mapOf(
     "delete_channel" to "Delete channel and its links",
     "play_best" to "Play the best link",
     "import_channel" to "Channel it is added to",
-    "import_logo_opt" to "Icon (URL, optional)"
+    "import_logo_opt" to "Icon (URL, optional)",
+    "merge" to "Merge",
+    "merge_title" to "Merge into one channel",
+    "move_link_title" to "Move link to another channel",
+    "merge_help" to "The {0} chosen links become links of this channel. Type a new name or tap an existing one.",
+    "move_to_channel" to "Move to another channel…"
 )
 
 internal val stringsFr: Map<String, String> = mapOf(
@@ -512,7 +522,12 @@ internal val stringsFr: Map<String, String> = mapOf(
     "delete_channel" to "Supprimer la chaîne et ses liens",
     "play_best" to "Lire le meilleur lien",
     "import_channel" to "Chaîne à laquelle il est ajouté",
-    "import_logo_opt" to "Icône (URL, facultatif)"
+    "import_logo_opt" to "Icône (URL, facultatif)",
+    "merge" to "Fusionner",
+    "merge_title" to "Fusionner en une chaîne",
+    "move_link_title" to "Déplacer le lien vers une autre chaîne",
+    "merge_help" to "Les {0} liens choisis deviennent des liens de cette chaîne. Saisissez un nouveau nom ou touchez un existant.",
+    "move_to_channel" to "Déplacer vers une autre chaîne…"
 )
 
 internal val stringsDe: Map<String, String> = mapOf(
@@ -683,7 +698,12 @@ internal val stringsDe: Map<String, String> = mapOf(
     "delete_channel" to "Kanal und Links löschen",
     "play_best" to "Besten Link abspielen",
     "import_channel" to "Kanal, dem er zugeordnet wird",
-    "import_logo_opt" to "Symbol (URL, optional)"
+    "import_logo_opt" to "Symbol (URL, optional)",
+    "merge" to "Zusammenführen",
+    "merge_title" to "In einem Kanal zusammenführen",
+    "move_link_title" to "Link in anderen Kanal verschieben",
+    "merge_help" to "Die {0} gewählten Links werden Links dieses Kanals. Neuen Namen eingeben oder einen vorhandenen antippen.",
+    "move_to_channel" to "In anderen Kanal verschieben…"
 )
 
 internal val stringsIt: Map<String, String> = mapOf(
@@ -854,7 +874,12 @@ internal val stringsIt: Map<String, String> = mapOf(
     "delete_channel" to "Elimina canale e link",
     "play_best" to "Riproduci il link migliore",
     "import_channel" to "Canale a cui viene aggiunto",
-    "import_logo_opt" to "Icona (URL, facoltativo)"
+    "import_logo_opt" to "Icona (URL, facoltativo)",
+    "merge" to "Unisci",
+    "merge_title" to "Unisci in un canale",
+    "move_link_title" to "Sposta il link in un altro canale",
+    "merge_help" to "I {0} link scelti diventano link di questo canale. Scrivi un nuovo nome o tocca uno esistente.",
+    "move_to_channel" to "Sposta in un altro canale…"
 )
 
 internal val stringsPt: Map<String, String> = mapOf(
@@ -1025,6 +1050,11 @@ internal val stringsPt: Map<String, String> = mapOf(
     "delete_channel" to "Excluir canal e links",
     "play_best" to "Reproduzir o melhor link",
     "import_channel" to "Canal ao qual é adicionado",
-    "import_logo_opt" to "Ícone (URL, opcional)"
+    "import_logo_opt" to "Ícone (URL, opcional)",
+    "merge" to "Juntar",
+    "merge_title" to "Juntar em um canal",
+    "move_link_title" to "Mover link para outro canal",
+    "merge_help" to "Os {0} links escolhidos passam a ser links deste canal. Digite um nome novo ou toque em um existente.",
+    "move_to_channel" to "Mover para outro canal…"
 )
 
