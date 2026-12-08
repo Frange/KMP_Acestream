@@ -2,6 +2,8 @@ package com.frange.zigurat.presentation.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -97,10 +99,14 @@ fun CastDialog(
                             val playing = active[target.id]
             val mosaicIdx = sources.size   // after the video chips: both videos on one screen
                             val idx = (pick[target.id] ?: 0).coerceIn(0, if (relay != null && sources.size > 1) mosaicIdx else sources.lastIndex)
-                            Row(
+                            Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                     .background(if (playing != null) Color(0xFF3DDC84).copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f))
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -108,12 +114,6 @@ fun CastDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(target.name, fontSize = 13.sp, maxLines = 1)
                                     if (playing != null) Text(t("cast_playing", playing), fontSize = 11.sp, color = Color(0xFF3DDC84), maxLines = 1)
-                                }
-                                if (playing == null && sources.size > 1) {
-                                    sources.indices.forEach { i ->
-                                        FilterChip(selected = idx == i, onClick = { pick[target.id] = i }, label = { Text(t("cast_video_n", i + 1), fontSize = 11.sp) })
-                                    }
-                                    if (relay != null) FilterChip(selected = idx == mosaicIdx, onClick = { pick[target.id] = mosaicIdx }, label = { Text(t("cast_mosaic"), fontSize = 11.sp) })
                                 }
                                 if (playing != null) {
                                     TextButton(enabled = !busy, onClick = {
@@ -141,6 +141,13 @@ fun CastDialog(
                                         }
                                     }) { Text(t("cast_send")) }
                                 }
+                            }
+                            if (playing == null && sources.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    sources.indices.forEach { i ->
+                                        FilterChip(selected = idx == i, onClick = { pick[target.id] = i }, label = { Text(t("cast_video_n", i + 1), fontSize = 11.sp) })
+                                    }
+                                    if (relay != null) FilterChip(selected = idx == mosaicIdx, onClick = { pick[target.id] = mosaicIdx }, label = { Text(t("cast_mosaic"), fontSize = 11.sp) })
+                            }
                             }
                         }
                     }

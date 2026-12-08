@@ -141,7 +141,7 @@ composeExtension.desktop {
 
             // VLCj allocates video buffers through sun.misc.Unsafe (module jdk.unsupported),
             // which jpackage's trimmed runtime omits -> audio but no video.
-            modules("jdk.unsupported")
+            modules("jdk.unsupported", "jdk.httpserver")
 
             packageName = "Zigurat Player"
             // Installer metadata only: macOS requires a major version above zero. The app version is AppInfo.VERSION.
