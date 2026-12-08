@@ -269,6 +269,8 @@ private fun MainScreenContent(
         var editGroup by remember { mutableStateOf("") }
         var mergeIds by remember { mutableStateOf<List<String>?>(null) }
         var mergeName by remember { mutableStateOf("") }
+        var regroupIds by remember { mutableStateOf<List<String>?>(null) }
+        var regroupName by remember { mutableStateOf("") }
         var editChan by remember { mutableStateOf<List<StreamItem>?>(null) }
         var editChanName by remember { mutableStateOf("") }
         var editChanLogo by remember { mutableStateOf("") }
@@ -960,6 +962,7 @@ private fun MainScreenContent(
                         saveRecents(recents.map { if (it.id == id) it.copy(channel = channel, group = group ?: it.group) else it })
                     }
                 },
+                onRegroup = { ids -> regroupIds = ids; regroupName = "" },
                 onMerge = { ids ->
                     mergeIds = ids
                     mergeName = library.firstOrNull { it.id == ids.firstOrNull() }?.channelName.orEmpty()
@@ -1119,6 +1122,45 @@ private fun MainScreenContent(
             )
         }
 
+        // Move the chosen links (whole groups, channels...) into one group, keeping every channel as it is
+        regroupIds?.let { ids ->
+            val idSet = ids.toSet()
+            AlertDialog(
+                onDismissRequest = { regroupIds = null },
+                title = { Text(t("regroup_title")) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(t("regroup_help", library.filter { it.id in idSet }.channelCount()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(regroupName, { regroupName = it }, singleLine = true, label = { Text(t("name")) },
+                            modifier = Modifier.fillMaxWidth())
+                        Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            allGroups.filter { regroupName.isBlank() || it.contains(regroupName.trim(), true) }.forEach { g ->
+                                GroupChip(g, g.equals(regroupName.trim(), true)) { regroupName = g }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(enabled = regroupName.isNotBlank(), onClick = {
+                        val name = allGroups.firstOrNull { it.equals(regroupName.trim(), true) } ?: regroupName.trim()
+                        // a new group takes the place of the first group it absorbs
+                        val before = allGroups
+                        val firstOld = library.firstOrNull { it.id in idSet && it.group.isNotBlank() }?.group
+                        val order = if (before.any { it == name }) before else before.toMutableList().apply {
+                            add(indexOf(firstOld).let { if (it < 0) size else it }, name)
+                        }
+                        // the group order is written first: saving the list drops groups left without channels
+                        saveExtraGroups(order)
+                        saveLibrary(library.map { if (it.id in idSet) it.copy(group = name) else it })
+                        saveRecents(recents.map { if (it.id in idSet) it.copy(group = name) else it })
+                        expanded = expanded + "g:$name"
+                        regroupIds = null
+                    }) { Text(t("accept")) }
+                },
+                dismissButton = { TextButton(onClick = { regroupIds = null }) { Text(t("cancel")) } }
+            )
+        }
+
         mergeIds?.let { ids ->
             val idSet = ids.toSet()
             val names = library.map { it.channelName }.distinctBy { it.lowercase() }
@@ -1156,7 +1198,7 @@ private fun MainScreenContent(
                         saveLibrary(rest)
                         saveRecents(upd(recents))
                         mergeIds = null
-                    }) { Text(t("merge")) }
+                    }) { Text(t("accept")) }
                 },
                 dismissButton = { TextButton(onClick = { mergeIds = null }) { Text(t("cancel")) } }
             )
@@ -1273,6 +1315,7 @@ internal fun Sidebar(
     onDeleteMany: (List<String>) -> Unit = {},
     /** Gather these links under one channel (asks for its name). */
     onMerge: (List<String>) -> Unit = {},
+    onRegroup: (List<String>) -> Unit = {},
     /** A link dropped on a channel: id, neighbour link, after it?, channel name, group (null: unchanged). */
     onMoveLink: (id: String, refId: String?, after: Boolean, channel: String, group: String?) -> Unit = { _, _, _, _, _ -> }
 ) {
@@ -1534,6 +1577,9 @@ internal fun Sidebar(
             ) {
                 val allIds = rows.filterIsInstance<SidebarRow.Channel>().map { it.item.id }.distinct()
                 Text(t("selected_n", selected.size), fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(t("regroup"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (selected.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Accent,
+                    modifier = Modifier.clickable(enabled = selected.isNotEmpty()) { onRegroup(selected.toList()); selecting = false; selected = emptySet() })
                 Text(t("merge"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     color = if (selected.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Accent,
                     modifier = Modifier.clickable(enabled = selected.isNotEmpty()) { onMerge(selected.toList()); selecting = false; selected = emptySet() })
