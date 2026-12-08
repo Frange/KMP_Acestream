@@ -1346,7 +1346,8 @@ internal fun Sidebar(
                 if (open) chans.values.forEach { links ->
                     val name = links.first().channelName
                     val ck = "$key|c:${name.lowercase().replace('|', '¦')}"
-                    val chanOpen = searching || ck in expanded
+                    // a channel with a single link never unfolds: the channel row is the link
+                    val chanOpen = links.size > 1 && (searching || ck in expanded)
                     add(SidebarRow.Chan(ck, key, name, links, chanOpen))
                     if (chanOpen) links.forEach { add(SidebarRow.Channel("$key|${it.id}", it, true, key)) }
                 }
@@ -1802,7 +1803,7 @@ private fun ChanRow(
                     if (links.size == 1) t("link_one") else t("links_n", links.size),
                     maxLines = 1, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                AppIcons.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, expanded, 9.dp)
+                if (links.size > 1) AppIcons.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, expanded, 9.dp)
             }
         }
         if (!selecting) {
