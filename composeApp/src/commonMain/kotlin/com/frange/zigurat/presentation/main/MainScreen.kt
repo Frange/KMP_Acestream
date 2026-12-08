@@ -373,8 +373,10 @@ private fun MainScreenContent(
         }
 
         fun toggleChannelFavorite(links: List<StreamItem>) {
-            val ids = links.map { it.id }.toSet()
-            val now = !links.all { it.isFavorite }
+            // the star belongs to the whole channel, even links hidden from the Favorites list
+            val names = links.map { it.channelName.trim().lowercase() }.toSet()
+            val ids = (library + recents).filter { it.channelName.trim().lowercase() in names }.map { it.id }.toSet()
+            val now = !(library + recents).any { it.id in ids && it.isFavorite }
             saveLibrary(library.map { if (it.id in ids) it.copy(isFavorite = now) else it })
             saveRecents(recents.map { if (it.id in ids) it.copy(isFavorite = now) else it })
         }
@@ -1210,7 +1212,7 @@ internal fun Sidebar(
             recents.filter(::matches).forEach { add(SidebarRow.Channel("r|${it.id}", it, false, "")) }
         } else {
             val favChans = library.filter { it.isFavorite }.map { it.channelName.trim().lowercase() }.toSet()
-            val favs = library.filter { it.channelName.trim().lowercase() in favChans && (it.isFavorite || it.failures == 0) && matches(it) }
+            val favs = library.filter { it.channelName.trim().lowercase() in favChans && it.verified && it.failures == 0 && matches(it) }
             val ungrouped = library.filter { it.group.isBlank() && matches(it) }
             val flat = allGroups.isEmpty() && favs.isEmpty()
             /** Groups the links into channels (same channel name) and adds a channel row, plus its links when open. */
