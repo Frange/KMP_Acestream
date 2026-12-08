@@ -20,6 +20,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "version_latest" to "Última versión",
     "version_new" to "Nueva versión disponible: {0}",
     "accept" to "Aceptar",
+    "import_big" to "(lista cargada: {0} KB)",
     "regroup" to "A grupo",
     "regroup_title" to "Mover a un grupo",
     "regroup_help" to "Los {0} canales elegidos pasan a este grupo, cada uno con su nombre y sus enlaces. Escribe un grupo nuevo o toca uno existente.",

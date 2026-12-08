@@ -31,6 +31,11 @@ fun ImportScreen(
 ) {
     var text by remember { mutableStateOf("") }
     var replace by remember { mutableStateOf(false) }
+    // Long lists (a downloaded .json, a big paste) are kept out of the text box: showing half a megabyte of text freezes the window
+    var big by remember { mutableStateOf<String?>(null) }
+    fun setInput(v: String) {
+        if (v.length > 20_000) { big = v; text = t("import_big", v.length / 1024) } else { big = null; text = v }
+    }
     // A single web address of a list (e.g. a channels .json) is downloaded and its content takes the place of the address
     LaunchedEffect(text) {
         val u = text.trim()
@@ -38,10 +43,17 @@ fun ImportScreen(
             val body = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { java.net.URL(u).openStream().bufferedReader().use { it.readText() } }.getOrNull()
             }
-            if (body != null && text.trim() == u) text = body
+            if (body != null && text.trim() == u) big = body
         }
     }
-    val parsed = remember(text) { StreamImporter.parse(text) }
+    val content = big ?: text
+    // parsed away from the window thread, once per content
+    val analysis by produceState(emptyList<StreamItem>() to 0, content) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            StreamImporter.parse(content) to StreamImporter.countDuplicates(content)
+        }
+    }
+    val parsed = analysis.first
     // Per-channel edits made in the preview, kept while the text changes
     val channelEdits = remember { mutableStateMapOf<String, String>() }
     val logoEdits = remember { mutableStateMapOf<String, String>() }
@@ -83,12 +95,12 @@ fun ImportScreen(
         val pasteArea: @Composable (Modifier) -> Unit = { m ->
             Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { clipboard.getText()?.text?.let { text = it } }) { Text(t("import_paste")) }
-                    TextButton(onClick = { text = "" }, enabled = text.isNotEmpty()) { Text(t("import_clear")) }
+                    OutlinedButton(onClick = { clipboard.getText()?.text?.let { setInput(it) } }) { Text(t("import_paste")) }
+                    TextButton(onClick = { setInput("") }, enabled = text.isNotEmpty()) { Text(t("import_clear")) }
                 }
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { text = it },
+                    onValueChange = { setInput(it) },
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     placeholder = { Text(t("import_placeholder")) },
                     textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
@@ -106,7 +118,7 @@ fun ImportScreen(
                     when {
                         text.isBlank() -> t("import_waiting")
                         items.isEmpty() -> t("import_none")
-                        else -> t("import_detected", items.size) + (if (groups.isNotEmpty()) t("import_groups_n", groups.size) else "") + StreamImporter.countDuplicates(text).let { if (it > 0) " · " + t("import_dups", it) else "" }
+                        else -> t("import_detected", items.size) + (if (groups.isNotEmpty()) t("import_groups_n", groups.size) else "") + analysis.second.let { if (it > 0) " · " + t("import_dups", it) else "" }
                     },
                     fontWeight = FontWeight.Bold,
                     color = if (items.isEmpty() && text.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
