@@ -39,7 +39,37 @@ object StreamImporter {
         return all.size - all.map { it.id }.distinct().size
     }
 
+    /** tdtchannels-style list: countries > ambits > channels > options (only HLS addresses are used). */
+    private fun tdtChannels(root: JsonObject): List<StreamItem> {
+        fun str(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val out = mutableListOf<StreamItem>()
+        (root["countries"] as? JsonArray)?.forEach { c ->
+            ((c as? JsonObject)?.get("ambits") as? JsonArray)?.forEach { a ->
+                val ambit = a as? JsonObject ?: return@forEach
+                (ambit["channels"] as? JsonArray)?.forEach { ch ->
+                    val chan = ch as? JsonObject ?: return@forEach
+                    val name = str(chan, "name")
+                    (chan["options"] as? JsonArray)?.forEach { op ->
+                        val o = op as? JsonObject ?: return@forEach
+                        val url = str(o, "url")
+                        // templated addresses ([DEVICE_ID]...) cannot be played as they are
+                        if (str(o, "format") == "m3u8" && url.startsWith("http") && '[' !in url && name.isNotBlank())
+                            out += StreamItem(id = url, name = name, channel = name, group = str(ambit, "name"), logo = str(chan, "logo"))
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     private fun walk(element: JsonElement): List<StreamItem> = when (element) {
+        is JsonObject -> if ("countries" in element) tdtChannels(element) else walkObject(element)
+        else -> walkOther(element)
+    }
+
+    private fun walkObject(element: JsonObject): List<StreamItem> = toItem(element)?.let { listOf(it) } ?: element.values.flatMap { walk(it) }
+
+    private fun walkOther(element: JsonElement): List<StreamItem> = when (element) {
         is JsonArray -> element.flatMap { walk(it) }
         is JsonObject -> toItem(element)?.let { listOf(it) } ?: element.values.flatMap { walk(it) }
         is JsonPrimitive -> if (element.isString) {

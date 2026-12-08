@@ -99,9 +99,13 @@ private fun getInitialStreamList(): List<StreamItem> = StreamFavoritesManager.lo
 
 private val HASH_40 = Regex("(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
 
+/** A plain stream address (HLS...) instead of an Ace Stream content id. */
+internal fun isDirectUrl(id: String) = id.startsWith("http://") || id.startsWith("https://")
+
 /** Extracts the content id from `acestream://<id>`, `acestream:?content_id=<id>` or a bare id. */
 internal fun cleanContentId(rawId: String): String {
     val t = rawId.trim()
+    if (isDirectUrl(t)) return t
     HASH_40.find(t)?.let { return it.value.lowercase() }
     return t.removePrefix("acestream://").removePrefix("ACESTREAM://").substringBefore("?").substringBefore("/").trim()
 }
@@ -598,7 +602,7 @@ private fun MainScreenContent(
                 kotlinx.coroutines.delay(1000)
                 stable++
                 if (stable == 60) reconnects = 0
-                dead = if (stats.peersCount == 0 && stats.downloadSpeedKbps == 0 && timeshift.isLive) dead + 1 else 0
+                dead = if (!isDirectUrl(currentId) && stats.peersCount == 0 && stats.downloadSpeedKbps == 0 && timeshift.isLive) dead + 1 else 0
                 if (dead >= 20) { dead = 0; reconnect() }
             }
         }
@@ -1065,8 +1069,9 @@ private fun MainScreenContent(
         }
 
         toEdit?.let { target ->
-            val newId = cleanContentId(editId).trim().lowercase()
-            val idValid = Regex("[0-9a-f]{40}").matches(newId)
+            val cleaned = cleanContentId(editId).trim()
+            val newId = if (isDirectUrl(cleaned)) cleaned else cleaned.lowercase()
+            val idValid = isDirectUrl(newId) || Regex("[0-9a-f]{40}").matches(newId)
             AlertDialog(
                 onDismissRequest = { toEdit = null },
                 title = { Text(t("edit_link_title")) },

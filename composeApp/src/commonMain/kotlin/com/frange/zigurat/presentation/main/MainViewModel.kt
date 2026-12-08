@@ -55,6 +55,7 @@ class MainViewModel(
     fun playSecondary(contentId: String) {
         if (contentId.isBlank()) return
         stopSecondary()
+        if (isDirectUrl(contentId)) { _secondary.value = SecondaryState(contentId, contentId, loading = false); return }
         _secondary.value = SecondaryState(contentId)
         viewModelScope.launch {
             val result = engineRepository.getStreamUrl(contentId.trim())
@@ -82,6 +83,13 @@ class MainViewModel(
     fun playContent(contentId: String) {
         if (contentId.isBlank()) return
         stopSession()
+        if (isDirectUrl(contentId)) {
+            // plain stream address: no engine involved
+            loadJob?.cancel()
+            _engineUp.value = true
+            _uiState.value = MainUiState.Playing(contentId.trim(), null, null)
+            return
+        }
 
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -110,6 +118,16 @@ class MainViewModel(
      * peers or start downloading, then closes the session. True = alive, false = unreachable / no source found.
      */
     suspend fun probe(contentId: String): Int? {
+        if (isDirectUrl(contentId)) return withContext(Dispatchers.IO) {
+            try {
+                val c = URL(contentId).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 5000; c.readTimeout = 8000
+                c.setRequestProperty("User-Agent", "Mozilla/5.0")
+                val ok = c.responseCode in 200..299 && c.inputStream.use { it.read(ByteArray(2048)) > 0 }
+                c.disconnect()
+                if (ok) 1 else null
+            } catch (_: Exception) { null }
+        }
         if (!engineHealthy()) return null
         val info = (engineRepository.getStreamUrl(contentId.trim()) as? Result.Success)?.data ?: return null
         val client = info.commandUrl?.let { TimeshiftClient(it) }

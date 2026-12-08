@@ -31,6 +31,16 @@ fun ImportScreen(
 ) {
     var text by remember { mutableStateOf("") }
     var replace by remember { mutableStateOf(false) }
+    // A single web address of a list (e.g. a channels .json) is downloaded and its content takes the place of the address
+    LaunchedEffect(text) {
+        val u = text.trim()
+        if (isDirectUrl(u) && u.none { it.isWhitespace() } && u.substringBefore('?').let { it.endsWith(".json") || it.endsWith(".m3u") }) {
+            val body = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { java.net.URL(u).openStream().bufferedReader().use { it.readText() } }.getOrNull()
+            }
+            if (body != null && text.trim() == u) text = body
+        }
+    }
     val parsed = remember(text) { StreamImporter.parse(text) }
     // Per-channel edits made in the preview, kept while the text changes
     val channelEdits = remember { mutableStateMapOf<String, String>() }
