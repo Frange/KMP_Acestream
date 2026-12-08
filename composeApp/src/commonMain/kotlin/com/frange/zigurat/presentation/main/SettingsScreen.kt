@@ -8,7 +8,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +45,7 @@ fun SettingsScreen(
     onDownload: () -> Unit,
     onUpload: () -> Unit,
     onOrganize: () -> Unit = {},
+    newVersion: String? = null,
     onBack: () -> Unit
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -59,94 +61,107 @@ fun SettingsScreen(
             Text(t("settings"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
 
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 640.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(t("settings_language"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        var askPassword by remember { mutableStateOf(false) }
+        var password by remember { mutableStateOf("") }
+        var passwordBad by remember { mutableStateOf(false) }
+        if (askPassword) AlertDialog(
+            onDismissRequest = { askPassword = false },
+            title = { Text(t("upload_password")) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        password, { password = it; passwordBad = false }, singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        isError = passwordBad
+                    )
+                    if (passwordBad) Text(t("upload_password_bad"), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (password == "mkmk") { askPassword = false; password = ""; onUpload() } else passwordBad = true
+                }) { Text(t("accept")) }
+            },
+            dismissButton = { TextButton(onClick = { askPassword = false; password = "" }) { Text(t("cancel")) } }
+        )
+
+        @Composable
+        fun title(text: String) = Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+
+        @Composable
+        fun chips(content: @Composable RowScope.() -> Unit) =
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), content = content)
+
+        @Composable
+        fun toggle(label: String, on: Boolean, change: (Boolean) -> Unit) =
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Switch(checked = on, onCheckedChange = change, modifier = Modifier.scale(0.8f))
+                Text(label, fontSize = 13.sp)
+            }
+
+        val canSync = !busy && LibrarySync.urlFor(host) != null
+        val left: @Composable ColumnScope.() -> Unit = {
+            title(t("settings_language"))
+            chips {
                 I18n.languages.forEach { (code, label) ->
                     FilterChip(selected = language == code, onClick = { onLanguage(code) }, label = { Text(label) })
                 }
             }
-
-            HorizontalDivider()
-            Text(t("settings_buffer"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(t("settings_buffer_help"), fontSize = 11.sp, color = muted)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            title(t("settings_buffer"))
+            chips {
                 FilterChip(selected = autoBuffer, onClick = { onBuffer(null, true) }, label = { Text(t("buffer_auto", bufferSeconds)) })
-                listOf(3, 6, 10, 15, 20, 30).forEach { s ->
-                    FilterChip(selected = !autoBuffer && bufferSeconds == s, onClick = { onBuffer(s, false) }, label = { Text("$s s") })
+                listOf(3, 6, 10, 15, 20, 30).forEach { sec ->
+                    FilterChip(selected = !autoBuffer && bufferSeconds == sec, onClick = { onBuffer(sec, false) }, label = { Text("$sec s") })
                 }
             }
-
             if (TvRelay.backend != null) {
-                HorizontalDivider()
-                Text(t("cast_buffer"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(t("cast_buffer_help"), fontSize = 11.sp, color = muted)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(5, 10, 15, 20, 30, 45).forEach { s ->
-                        FilterChip(selected = castBuffer == s, onClick = { onCastBuffer(s) }, label = { Text("$s s") })
+                title(t("cast_buffer"))
+                chips {
+                    listOf(5, 10, 15, 20, 30, 45).forEach { sec ->
+                        FilterChip(selected = castBuffer == sec, onClick = { onCastBuffer(sec) }, label = { Text("$sec s") })
                     }
                 }
             }
-
-            HorizontalDivider()
-            Text(t("settings_cast"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Switch(checked = castEnabled, onCheckedChange = onCastEnabled)
-                Column {
-                    Text(t("settings_cast_toggle"), fontSize = 13.sp)
-                    Text(t("settings_cast_help"), fontSize = 11.sp, color = muted)
-                }
-            }
-
-            HorizontalDivider()
-            Text(t("settings_shared"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                t("settings_shared_help"),
-                fontSize = 12.sp, color = muted
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(t("settings_server"), fontSize = 12.sp, color = muted)
-                CompactField(host, onHost, "192.168.1.7", Modifier.fillMaxWidth())
-                Text(
-                    LibrarySync.urlFor(host) ?: t("settings_no_address"),
-                    fontSize = 11.sp, color = muted
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Switch(checked = autoSync, onCheckedChange = onAutoSync)
-                Column {
-                    Text(t("settings_autosync"), fontSize = 13.sp)
-                    Text(t("settings_autosync_help"), fontSize = 11.sp, color = muted)
-                }
-            }
-
+            title(t("settings_cast"))
+            toggle(t("settings_cast_toggle"), castEnabled, onCastEnabled)
+        }
+        val right: @Composable ColumnScope.() -> Unit = {
+            title(t("settings_shared"))
+            CompactField(host, onHost, "192.168.1.7", Modifier.fillMaxWidth())
+            toggle(t("settings_autosync"), autoSync, onAutoSync)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onDownload, enabled = !busy && LibrarySync.urlFor(host) != null) { Text("Descargar ahora") }
-                OutlinedButton(onClick = onUpload, enabled = !busy && LibrarySync.urlFor(host) != null) {
-                    Text(t("settings_upload"))
-                }
+                Button(onClick = onDownload, enabled = canSync) { Text(t("sync_download")) }
+                OutlinedButton(onClick = { password = ""; passwordBad = false; askPassword = true }, enabled = canSync) { Text(t("settings_upload")) }
+                OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
             }
-            OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
             if (remoteUpdatedAt > 0) Text(t("server_list_date", LibrarySync.formatDate(remoteUpdatedAt)), fontSize = 12.sp, color = muted)
             if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = if (status.startsWith("✕")) MaterialTheme.colorScheme.error else muted)
+        }
 
-            HorizontalDivider()
-            Text(t("settings_about"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            if (showAutoUpdate) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Switch(checked = autoUpdate, onCheckedChange = onAutoUpdate)
-                Column {
-                    Text(t("update_auto"), fontSize = 13.sp)
-                    Text(t("update_auto_help"), fontSize = 11.sp, color = muted)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val wide = maxWidth >= 720.dp
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (wide) Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), content = left)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), content = right)
+                } else {
+                    left(); HorizontalDivider(); right()
                 }
             }
-            OutlinedButton(enabled = !checkingUpdate, onClick = onCheckUpdate) { Text(t("update_check")) }
-            if (updateStatus.isNotBlank()) Text(updateStatus, fontSize = 12.sp, color = muted)
-            Text("Zigurat Player ${AppInfo.VERSION}", fontSize = 12.sp, color = muted)
         }
+
+        HorizontalDivider()
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "Zigurat Player - v${AppInfo.VERSION} - " + (newVersion?.let { t("version_new", it) } ?: t("version_latest")),
+                fontSize = 12.sp, color = if (newVersion != null) MaterialTheme.colorScheme.primary else muted, modifier = Modifier.weight(1f)
+            )
+            if (showAutoUpdate) toggle(t("update_auto"), autoUpdate, onAutoUpdate)
+            OutlinedButton(enabled = !checkingUpdate, onClick = onCheckUpdate) { Text(t("update_check"), fontSize = 12.sp) }
+        }
+        if (updateStatus.isNotBlank()) Text(updateStatus, fontSize = 12.sp, color = muted, modifier = Modifier.padding(start = 16.dp, bottom = 6.dp))
     }
 }

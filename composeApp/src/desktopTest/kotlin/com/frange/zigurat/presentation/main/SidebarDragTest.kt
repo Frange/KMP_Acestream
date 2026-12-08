@@ -186,9 +186,9 @@ class SidebarDragTest {
             }
             waitForIdle()
             fun step(name: String, dy: Float, expect: List<String>) {
-                onNodeWithText(name).performMouseInput { moveTo(center); press() }
+                onNodeWithText(name).performMouseInput { moveTo(center); press(); moveBy(Offset(0f, 4f)) }
                 waitForIdle()
-                repeat(12) { onNodeWithText(name).performMouseInput { moveBy(Offset(0f, dy / 12)) }; waitForIdle() }
+                repeat(12) { onNodeWithText(name).performMouseInput { moveBy(Offset(0f, (dy - 4f) / 12)) }; waitForIdle() }
                 onNodeWithText(name).performMouseInput { release() }
                 waitForIdle()
                 assertEquals(expect, order.value, "after dragging $name by $dy")
@@ -211,9 +211,9 @@ class SidebarDragTest {
             setContent { MaterialTheme { ScreenLikeHost(library, groups0) { seen += it } } }
             waitForIdle()
             fun step(name: String, dy: Float, expect: List<String>) {
-                onNodeWithText(name).performMouseInput { moveTo(center); press() }
+                onNodeWithText(name).performMouseInput { moveTo(center); press(); moveBy(Offset(0f, 4f)) }
                 waitForIdle()
-                repeat(12) { onNodeWithText(name).performMouseInput { moveBy(Offset(0f, dy / 12)) }; waitForIdle() }
+                repeat(12) { onNodeWithText(name).performMouseInput { moveBy(Offset(0f, (dy - 4f) / 12)) }; waitForIdle() }
                 onNodeWithText(name).performMouseInput { release() }
                 waitForIdle()
                 assertEquals(expect, seen.lastOrNull(), "after dragging $name by $dy")

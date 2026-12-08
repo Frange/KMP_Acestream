@@ -34,6 +34,9 @@ data class UiPrefs(
 /** Name of the channel a link belongs to. */
 val StreamItem.channelName: String get() = channel.ifBlank { name }
 
+/** How many distinct channels (not links) a list holds. */
+fun List<StreamItem>.channelCount(): Int = map { it.channelName.trim().lowercase() }.distinct().size
+
 /** Local persistence for the channel library (favorites.json) and recents (recents.json). */
 object StreamFavoritesManager {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

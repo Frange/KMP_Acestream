@@ -57,8 +57,9 @@ class SidebarChannelsTest {
         onNodeWithText("2 enlaces").assertExists()
         onNodeWithText(h1).assertDoesNotExist()
         // select the channel with two links and delete it
-        onNodeWithText("Seleccionar").performClick()
-        onNodeWithText("Canal A").performClick()
+        onNodeWithText("Canal A").performMouseInput { moveTo(center); press() }
+        mainClock.advanceTimeBy(800)
+        onNodeWithText("Canal A").performMouseInput { release() }
         waitForIdle()
         onNodeWithText("2 seleccionados").assertExists()
         onNodeWithText("Eliminar").performClick()

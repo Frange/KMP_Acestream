@@ -1,7 +1,9 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.frange.zigurat.presentation.main
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -483,7 +485,7 @@ private fun MainScreenContent(
                         val n = applyRemote(body)
                         if (n > 0) {
                             lastRemoteHash = fp
-                            syncStatus = t("sync_updated", n) + dateSuffix(remoteUpdatedAt)
+                            syncStatus = t("sync_updated", StreamImporter.parse(body).channelCount(), n) + dateSuffix(remoteUpdatedAt)
                         } else if (manual) syncStatus = "✕ El servidor no tiene ningún canal"
                     }
                 }
@@ -501,7 +503,7 @@ private fun MainScreenContent(
                 if (r.isSuccess) {
                     lastRemoteHash = LibrarySync.fingerprint(json)
                     remoteUpdatedAt = now
-                    syncStatus = t("sync_uploaded", library.size) + dateSuffix(now)
+                    syncStatus = t("sync_uploaded", library.channelCount(), library.size) + dateSuffix(now)
                 } else if (!quiet) {
                     syncStatus = t("sync_upload_fail", r.exceptionOrNull()?.message ?: t("no_response"))
                 }
@@ -572,7 +574,7 @@ private fun MainScreenContent(
                 updateStatus = updateStatus, checkingUpdate = checkingUpdate,
                 onCheckUpdate = { updateScope.launch { runUpdateCheck(manual = true) } },
                 onBuffer = { secs, auto -> autoBuffer = auto; if (secs != null) bufferSeconds = secs },
-                language = language, onLanguage = { language = it },
+                language = language, onLanguage = { language = it }, newVersion = update?.version,
                 castBuffer = castBuffer, onCastBuffer = { castBuffer = it },
                 autoUpdate = autoUpdate, onAutoUpdate = { autoUpdate = it }, showAutoUpdate = selfUpdate != null,
                 onDownload = { syncDown(manual = true) },
@@ -1207,7 +1209,8 @@ internal fun Sidebar(
         if (tab == 1) {
             recents.filter(::matches).forEach { add(SidebarRow.Channel("r|${it.id}", it, false, "")) }
         } else {
-            val favs = library.filter { it.isFavorite && matches(it) }
+            val favChans = library.filter { it.isFavorite }.map { it.channelName.trim().lowercase() }.toSet()
+            val favs = library.filter { it.channelName.trim().lowercase() in favChans && (it.isFavorite || it.failures == 0) && matches(it) }
             val ungrouped = library.filter { it.group.isBlank() && matches(it) }
             val flat = allGroups.isEmpty() && favs.isEmpty()
             /** Groups the links into channels (same channel name) and adds a channel row, plus its links when open. */
@@ -1483,6 +1486,14 @@ internal fun Sidebar(
                         val draggable = dragEnabled && (row is SidebarRow.Chan || (row is SidebarRow.Channel && row.indented) || (row is SidebarRow.Header && row.key.startsWith("g:")))
                         // The gesture sits OUTSIDE the translated layer: inside it, the row following the pointer
                         // would shrink the deltas it receives and the drag would drift or stall.
+                        val startSelect: () -> Unit = {
+                            selecting = true
+                            selected = when (row) {
+                                is SidebarRow.Header -> row.linkIds.toSet()
+                                is SidebarRow.Chan -> row.links.map { it.id }.toSet()
+                                is SidebarRow.Channel -> setOf(row.item.id)
+                            }
+                        }
                         val rowMod = Modifier
                             .dragReorder(
                                 enabled = draggable, rowKey = rk,
@@ -1491,7 +1502,8 @@ internal fun Sidebar(
                                     dragKey = rk; recompute()
                                 },
                                 onMove = { pointerY += it; recompute() },
-                                onEnd = { endDrag(it) }
+                                onEnd = { endDrag(it) },
+                                onLongPress = startSelect
                             )
                             .zIndex(if (isDragged) 1f else 0f)
                             .graphicsLayer {
@@ -1505,7 +1517,7 @@ internal fun Sidebar(
                         when (row) {
                             is SidebarRow.Header -> Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                    .clickable { if (selecting) toggleIds(row.linkIds) else onToggleSection(row.key) }
+                                    .combinedClickable(onLongClick = startSelect) { if (selecting) toggleIds(row.linkIds) else onToggleSection(row.key) }
                                     .padding(horizontal = 6.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1548,6 +1560,7 @@ internal fun Sidebar(
                                         else onPlay(row.links.sortedWith(compareByDescending<StreamItem> { it.verified }.thenBy { it.failures }).first())
                                     },
                                     onToggleFavorite = { onToggleChannelFavorite(row.links) },
+                                    onLongClick = startSelect,
                                     onEdit = { onEditChannel(row.links) },
                                     onDelete = { onDeleteMany(ids) }
                                 )
@@ -1558,6 +1571,7 @@ internal fun Sidebar(
                                 linkMode = row.indented,
                                 selecting = selecting, selected = row.item.id in selected,
                                 onSelectToggle = { toggleIds(listOf(row.item.id)) },
+                                onLongClick = startSelect,
                                 onMove = { onMerge(listOf(row.item.id)) },
                                 playing = row.item.id == currentId,
                                 inGroup = row.section.startsWith("g:"),
@@ -1595,22 +1609,15 @@ internal fun Sidebar(
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    t("channels_n", library.size), fontSize = 11.sp,
+                    t("channels_n", library.channelCount()), fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).weight(1f)
                 )
-                Text(
-                    t("select"), fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                        .clickable { selecting = !selecting; selected = emptySet() }.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-                Text(
-                    t("settings"), fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSettings).padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-                if (library.isNotEmpty()) Text(
-                    t("export_json"), fontSize = 11.sp, color = Accent, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onExport).padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+                Box(Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSettings).padding(8.dp)) {
+                    AppIcons.Gear(MaterialTheme.colorScheme.onSurfaceVariant, 18.dp)
+                }
+                if (library.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onExport).padding(8.dp)) {
+                    AppIcons.Export(MaterialTheme.colorScheme.onSurfaceVariant, 18.dp)
+                }
             }
         }
     }
@@ -1630,7 +1637,8 @@ private fun SelectBox(checked: Boolean) {
 private fun ChanRow(
     name: String, links: List<StreamItem>, expanded: Boolean, playing: Boolean,
     selecting: Boolean, selected: Boolean,
-    onClick: () -> Unit, onPlayBest: () -> Unit, onToggleFavorite: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
+    onClick: () -> Unit, onPlayBest: () -> Unit, onToggleFavorite: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+    onLongClick: () -> Unit = {}
 ) {
     var menu by remember { mutableStateOf(false) }
     val logo = links.firstOrNull { it.logo.isNotBlank() }?.logo.orEmpty()
@@ -1640,7 +1648,7 @@ private fun ChanRow(
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .background(if (playing) Accent.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClick = onClick).padding(start = 6.dp, end = 2.dp, top = 5.dp, bottom = 5.dp),
+            .combinedClickable(onLongClick = onLongClick, onClick = onClick).padding(start = 6.dp, end = 2.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
@@ -1689,13 +1697,13 @@ private fun ChannelRow(
     onPlay: () -> Unit, onToggleFavorite: () -> Unit, onEdit: () -> Unit, onCopy: () -> Unit,
     onUngroup: () -> Unit, onDelete: () -> Unit,
     linkMode: Boolean = false, selecting: Boolean = false, selected: Boolean = false, onSelectToggle: () -> Unit = {},
-    onMove: () -> Unit = {}
+    onMove: () -> Unit = {}, onLongClick: () -> Unit = {}
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(start = if (indented) 30.dp else 0.dp).clip(RoundedCornerShape(10.dp))
             .background(if (playing) Accent.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClick = if (selecting) onSelectToggle else onPlay)
+            .combinedClickable(onLongClick = onLongClick, onClick = if (selecting) onSelectToggle else onPlay)
             .padding(start = 6.dp, end = 2.dp, top = if (linkMode) 3.dp else 5.dp, bottom = if (linkMode) 3.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -1848,15 +1856,18 @@ private fun Modifier.dragReorder(
     rowKey: String,
     onStart: () -> Unit,
     onMove: (Float) -> Unit,
-    onEnd: (commit: Boolean) -> Unit
+    onEnd: (commit: Boolean) -> Unit,
+    onLongPress: () -> Unit = {}
 ): Modifier = if (!enabled) this else pointerInput(rowKey) {
     try {
     if (IsAndroid) {
+        // Long press then drag moves the row; a long press released without moving selects it
+        var moved = false
         detectDragGesturesAfterLongPress(
-            onDragStart = { onStart() },
-            onDragEnd = { onEnd(true) },
+            onDragStart = { moved = false; onStart() },
+            onDragEnd = { if (moved) onEnd(true) else { onEnd(false); onLongPress() } },
             onDragCancel = { onEnd(false) },
-            onDrag = { change, amount -> change.consume(); onMove(amount.y) }
+            onDrag = { change, amount -> change.consume(); if (kotlin.math.abs(amount.y) > 0.5f) moved = true; onMove(amount.y) }
         )
     } else {
         detectDragGestures(
@@ -1889,3 +1900,4 @@ private fun PaneChrome(title: String, onClose: () -> Unit) {
         ) { AppIcons.Close(Color.White, 12.dp) }
     }
 }
+

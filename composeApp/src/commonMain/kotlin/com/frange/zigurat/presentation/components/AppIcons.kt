@@ -85,6 +85,32 @@ object AppIcons {
     }
 
     @Composable
+    fun Gear(color: Color, size: Dp = 18.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val c = Offset(w / 2, this.size.height / 2)
+        for (i in 0 until 8) {
+            val a = Math.toRadians(i * 45.0)
+            val dx = kotlin.math.cos(a).toFloat(); val dy = kotlin.math.sin(a).toFloat()
+            drawLine(color, Offset(c.x + dx * w * 0.34f, c.y + dy * w * 0.34f), Offset(c.x + dx * w * 0.46f, c.y + dy * w * 0.46f), w * 0.16f, StrokeCap.Round)
+        }
+        drawCircle(color, w * 0.31f, c, style = Stroke(w * 0.11f))
+        drawCircle(color, w * 0.11f, c, style = Stroke(w * 0.09f))
+    }
+
+    @Composable
+    fun Export(color: Color, size: Dp = 18.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.09f
+        drawLine(color, Offset(w * 0.5f, h * 0.62f), Offset(w * 0.5f, h * 0.12f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.5f, h * 0.12f), Offset(w * 0.3f, h * 0.32f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.5f, h * 0.12f), Offset(w * 0.7f, h * 0.32f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.2f, h * 0.55f), Offset(w * 0.2f, h * 0.88f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.8f, h * 0.55f), Offset(w * 0.8f, h * 0.88f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.2f, h * 0.88f), Offset(w * 0.8f, h * 0.88f), sw, StrokeCap.Round)
+    }
+
+    @Composable
     fun Plus(color: Color, size: Dp = 18.dp) = Canvas(Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
