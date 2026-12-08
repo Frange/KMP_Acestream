@@ -167,7 +167,9 @@ private fun MainScreenContent(
         var secondaryRendered by remember { mutableStateOf(false) }
         LaunchedEffect(secondary?.id) { secondaryRendered = false; secondaryHealth = PlayerHealth() }
 
-        var library by remember { mutableStateOf(getInitialStreamList()) }
+        // Links are always filed under their channel (variants, quality tags and "Opción N" folded together)
+        var library by remember { mutableStateOf(ChannelOrganizer.organize(getInitialStreamList()).items) }
+        LaunchedEffect(Unit) { StreamFavoritesManager.saveFavorites(library) }
         var recents by remember { mutableStateOf(StreamFavoritesManager.loadRecents()) }
         var currentId by remember { mutableStateOf("") }
         var quickInput by remember { mutableStateOf("") }
@@ -276,7 +278,7 @@ private fun MainScreenContent(
         }
 
         fun saveLibrary(list: List<StreamItem>) {
-            library = StreamFavoritesManager.mergeDuplicates(list)
+            library = StreamFavoritesManager.mergeDuplicates(ChannelOrganizer.organize(list).items)
             StreamFavoritesManager.saveFavorites(library)
             // A group with no channels is removed automatically
             val used = extraGroups.filter { g -> library.any { it.group == g } }
