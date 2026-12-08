@@ -52,7 +52,7 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -89,7 +89,13 @@ fun SettingsScreen(
         )
 
         @Composable
-        fun title(text: String) = Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        fun card(content: @Composable ColumnScope.() -> Unit) = Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp), content = content
+        )
+
+        @Composable
+        fun title(text: String) = Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
 
         @Composable
         fun chips(content: @Composable RowScope.() -> Unit) =
@@ -104,19 +110,23 @@ fun SettingsScreen(
 
         val canSync = !busy && LibrarySync.urlFor(host) != null
         val left: @Composable ColumnScope.() -> Unit = {
-            title(t("settings_language"))
+            card { title(t("settings_language"))
             chips {
                 I18n.languages.forEach { (code, label) ->
                     FilterChip(selected = language == code, onClick = { onLanguage(code) }, label = { Text(label) })
                 }
-            }
-            title(t("settings_buffer"))
+            } }
+            card { title(t("settings_buffer"))
             chips {
                 FilterChip(selected = autoBuffer, onClick = { onBuffer(null, true) }, label = { Text(t("buffer_auto", bufferSeconds)) })
                 listOf(3, 6, 10, 15, 20, 30).forEach { sec ->
                     FilterChip(selected = !autoBuffer && bufferSeconds == sec, onClick = { onBuffer(sec, false) }, label = { Text("$sec s") })
                 }
             }
+            }
+            card {
+            title(t("settings_cast"))
+            toggle(t("settings_cast_toggle"), castEnabled, onCastEnabled)
             if (TvRelay.backend != null) {
                 title(t("cast_buffer"))
                 chips {
@@ -125,11 +135,10 @@ fun SettingsScreen(
                     }
                 }
             }
-            title(t("settings_cast"))
-            toggle(t("settings_cast_toggle"), castEnabled, onCastEnabled)
+            }
         }
         val right: @Composable ColumnScope.() -> Unit = {
-            title(t("settings_shared"))
+            card { title(t("settings_shared"))
             CompactField(host, onHost, "192.168.1.7", Modifier.fillMaxWidth())
             toggle(t("settings_autosync"), autoSync, onAutoSync)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -137,9 +146,12 @@ fun SettingsScreen(
                 OutlinedButton(onClick = { password = ""; passwordBad = false; askPassword = true }, enabled = canSync) { Text(t("settings_upload")) }
                 OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
             }
-            OutlinedButton(onClick = onCheckLinks) { Text(checkLabel) }
+            }
+            card {
+                OutlinedButton(onClick = onCheckLinks) { Text(checkLabel) }
             if (remoteUpdatedAt > 0) Text(t("server_list_date", LibrarySync.formatDate(remoteUpdatedAt)), fontSize = 12.sp, color = muted)
             if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = if (status.startsWith("✕")) MaterialTheme.colorScheme.error else muted)
+            }
         }
 
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

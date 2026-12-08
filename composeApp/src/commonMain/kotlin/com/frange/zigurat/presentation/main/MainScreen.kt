@@ -587,7 +587,14 @@ private fun MainScreenContent(
             }
         }
 
-        if (showSettings) {
+        if (showSettings) androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showSettings = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+          Surface(
+            shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 920.dp).fillMaxHeight(0.92f).heightIn(max = 680.dp)
+          ) {
             SettingsScreen(
                 host = serverHost, onHost = { serverHost = it },
                 autoSync = autoSync, onAutoSync = { autoSync = it },
@@ -611,7 +618,7 @@ private fun MainScreenContent(
                 },
                 onBack = { showSettings = false }
             )
-            return
+          }
         }
 
         if (showImport) {
@@ -1669,7 +1676,8 @@ private fun ChanRow(
     val logo = links.firstOrNull { it.logo.isNotBlank() }?.logo.orEmpty()
     val avatarItem = links.first().copy(name = name, logo = logo)
     val favorite = links.any { it.isFavorite }
-    val verified = links.any { it.verified }
+    val verified = links.any { it.verified && it.failures == 0 }
+    val allFailed = links.all { it.failures > 0 }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .background(if (playing) Accent.copy(alpha = 0.16f) else Color.Transparent)
@@ -1688,6 +1696,7 @@ private fun ChanRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (verified) AppIcons.Check(VerifiedGreen, 13.dp)
+                else if (allFailed) AppIcons.Close(FailRed, 11.dp)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
