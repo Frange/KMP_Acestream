@@ -632,6 +632,7 @@ private fun MainScreenContent(
                 language = language, onLanguage = { language = it }, newVersion = update?.version,
                 checking = checkJob != null, checkLabel = if (checkJob != null) t("check_stop", checkDone, checkTotal) else t("check_links"),
                 onCheckLinks = ::toggleLinkCheck,
+                onResetTicks = { saveLibrary(library.map { it.copy(verified = false) }); saveRecents(recents.map { it.copy(verified = false) }); resultsTick++ },
                 autoCheck = autoCheck, onAutoCheck = { autoCheck = it },
                 uploadPassword = uploadPassword, onUploadPassword = { uploadPassword = it },
                 castBuffer = castBuffer, onCastBuffer = { castBuffer = it },

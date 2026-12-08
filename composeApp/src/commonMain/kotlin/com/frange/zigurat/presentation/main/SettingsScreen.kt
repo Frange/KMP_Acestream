@@ -49,6 +49,7 @@ fun SettingsScreen(
     checking: Boolean = false,
     checkLabel: String = "",
     onCheckLinks: () -> Unit = {},
+    onResetTicks: () -> Unit = {},
     autoCheck: Boolean = true,
     onAutoCheck: (Boolean) -> Unit = {},
     uploadPassword: String = "mkmk",
@@ -92,6 +93,14 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { askPassword = false; password = "" }) { Text(t("cancel")) } }
         )
 
+        var confirmReset by remember { mutableStateOf(false) }
+        if (confirmReset) AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text(t("reset_ticks")) },
+            text = { Text(t("reset_ticks_ask")) },
+            confirmButton = { TextButton(onClick = { confirmReset = false; onResetTicks() }) { Text(t("accept")) } },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(t("cancel")) } }
+        )
         var changePw by remember { mutableStateOf(false) }
         var oldPw by remember { mutableStateOf("") }
         var newPw by remember { mutableStateOf("") }
@@ -204,6 +213,7 @@ fun SettingsScreen(
                             OutlinedButton(onClick = onCheckLinks) { Text(checkLabel) }
                             OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
                         }
+                        OutlinedButton(onClick = { confirmReset = true }) { Text(t("reset_ticks")) }
                     }
                 }
             }
