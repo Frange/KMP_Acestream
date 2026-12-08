@@ -30,6 +30,7 @@ object StreamExporter {
                     add(buildJsonObject {
                         put("title", c.name)
                         put("hash", c.id)
+                        if (c.channel.isNotBlank()) put("channel", c.channel)
                         if (c.group.isNotBlank()) put("group", c.group)
                         if (c.logo.isNotBlank()) put("logo", c.logo)
                         if (c.isFavorite) put("favorite", true)

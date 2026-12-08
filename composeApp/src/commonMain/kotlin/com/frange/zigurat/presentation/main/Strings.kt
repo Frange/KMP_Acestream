@@ -86,8 +86,8 @@ internal val stringsEs: Map<String, String> = mapOf(
     "remove_recent" to "Quitar de recientes",
     "remove_list" to "Eliminar de la lista",
     "sync_updated" to "Lista actualizada desde el servidor: {0} canales",
-    "sync_uploaded" to "Lista subida al servidor: {0} canales",
     "server_list_date" to "Lista del servidor: {0}",
+    "sync_uploaded" to "Lista subida al servidor: {0} canales",
     "sync_upload_fail" to "✕ No se pudo subir: {0}",
     "no_response" to "sin respuesta",
     "lost_connection" to "Se perdió la conexión con el canal. Vuelve a pulsarlo para intentarlo de nuevo.",
@@ -155,7 +155,22 @@ internal val stringsEs: Map<String, String> = mapOf(
     "vlc_start_error" to "No se pudo iniciar VLC: {0}",
     "save_dialog" to "Guardar",
     "srv_no_address" to "Sin dirección",
-    "srv_responded" to "El servidor respondió {0}"
+    "srv_responded" to "El servidor respondió {0}",
+    "select" to "Seleccionar",
+    "selected_n" to "{0} seleccionados",
+    "select_all" to "Todos",
+    "delete_selected" to "Eliminar",
+    "delete_selected_title" to "¿Eliminar {0} enlaces?",
+    "delete_selected_text" to "Se quitarán de la lista. Los canales sin enlaces desaparecen.",
+    "links_n" to "{0} enlaces",
+    "link_one" to "1 enlace",
+    "edit_channel_title" to "Editar canal",
+    "edit_link_title" to "Editar enlace",
+    "logo_url" to "Logo (URL de la imagen)",
+    "delete_channel" to "Eliminar canal y sus enlaces",
+    "play_best" to "Reproducir el mejor enlace",
+    "import_channel" to "Canal al que se añade",
+    "import_logo_opt" to "Icono (URL, opcional)"
 )
 
 internal val stringsEn: Map<String, String> = mapOf(
@@ -242,8 +257,8 @@ internal val stringsEn: Map<String, String> = mapOf(
     "remove_recent" to "Remove from recent",
     "remove_list" to "Delete from list",
     "sync_updated" to "List updated from the server: {0} channels",
-    "sync_uploaded" to "List uploaded to the server: {0} channels",
     "server_list_date" to "Server list: {0}",
+    "sync_uploaded" to "List uploaded to the server: {0} channels",
     "sync_upload_fail" to "✕ Could not upload: {0}",
     "no_response" to "no response",
     "lost_connection" to "Connection to the channel was lost. Tap it again to retry.",
@@ -311,7 +326,22 @@ internal val stringsEn: Map<String, String> = mapOf(
     "vlc_start_error" to "Could not start VLC: {0}",
     "save_dialog" to "Save",
     "srv_no_address" to "No address",
-    "srv_responded" to "The server responded {0}"
+    "srv_responded" to "The server responded {0}",
+    "select" to "Select",
+    "selected_n" to "{0} selected",
+    "select_all" to "All",
+    "delete_selected" to "Delete",
+    "delete_selected_title" to "Delete {0} links?",
+    "delete_selected_text" to "They will be removed from the list. Channels left without links disappear.",
+    "links_n" to "{0} links",
+    "link_one" to "1 link",
+    "edit_channel_title" to "Edit channel",
+    "edit_link_title" to "Edit link",
+    "logo_url" to "Logo (image URL)",
+    "delete_channel" to "Delete channel and its links",
+    "play_best" to "Play the best link",
+    "import_channel" to "Channel it is added to",
+    "import_logo_opt" to "Icon (URL, optional)"
 )
 
 internal val stringsFr: Map<String, String> = mapOf(
@@ -398,8 +428,8 @@ internal val stringsFr: Map<String, String> = mapOf(
     "remove_recent" to "Retirer des récents",
     "remove_list" to "Supprimer de la liste",
     "sync_updated" to "Liste mise à jour depuis le serveur : {0} chaînes",
-    "sync_uploaded" to "Liste envoyée au serveur : {0} chaînes",
     "server_list_date" to "Liste du serveur : {0}",
+    "sync_uploaded" to "Liste envoyée au serveur : {0} chaînes",
     "sync_upload_fail" to "✕ Envoi impossible : {0}",
     "no_response" to "pas de réponse",
     "lost_connection" to "La connexion à la chaîne a été perdue. Appuyez à nouveau pour réessayer.",
@@ -467,7 +497,22 @@ internal val stringsFr: Map<String, String> = mapOf(
     "vlc_start_error" to "Impossible de démarrer VLC : {0}",
     "save_dialog" to "Enregistrer",
     "srv_no_address" to "Pas d'adresse",
-    "srv_responded" to "Le serveur a répondu {0}"
+    "srv_responded" to "Le serveur a répondu {0}",
+    "select" to "Sélectionner",
+    "selected_n" to "{0} sélectionnés",
+    "select_all" to "Tout",
+    "delete_selected" to "Supprimer",
+    "delete_selected_title" to "Supprimer {0} liens ?",
+    "delete_selected_text" to "Ils seront retirés de la liste. Les chaînes sans lien disparaissent.",
+    "links_n" to "{0} liens",
+    "link_one" to "1 lien",
+    "edit_channel_title" to "Modifier la chaîne",
+    "edit_link_title" to "Modifier le lien",
+    "logo_url" to "Logo (URL de l'image)",
+    "delete_channel" to "Supprimer la chaîne et ses liens",
+    "play_best" to "Lire le meilleur lien",
+    "import_channel" to "Chaîne à laquelle il est ajouté",
+    "import_logo_opt" to "Icône (URL, facultatif)"
 )
 
 internal val stringsDe: Map<String, String> = mapOf(
@@ -554,8 +599,8 @@ internal val stringsDe: Map<String, String> = mapOf(
     "remove_recent" to "Aus Zuletzt entfernen",
     "remove_list" to "Aus Liste löschen",
     "sync_updated" to "Liste vom Server aktualisiert: {0} Kanäle",
-    "sync_uploaded" to "Liste auf den Server hochgeladen: {0} Kanäle",
     "server_list_date" to "Serverliste: {0}",
+    "sync_uploaded" to "Liste auf den Server hochgeladen: {0} Kanäle",
     "sync_upload_fail" to "✕ Hochladen fehlgeschlagen: {0}",
     "no_response" to "keine Antwort",
     "lost_connection" to "Die Verbindung zum Kanal ging verloren. Tippe erneut, um es nochmals zu versuchen.",
@@ -623,7 +668,22 @@ internal val stringsDe: Map<String, String> = mapOf(
     "vlc_start_error" to "VLC konnte nicht gestartet werden: {0}",
     "save_dialog" to "Speichern",
     "srv_no_address" to "Keine Adresse",
-    "srv_responded" to "Der Server antwortete {0}"
+    "srv_responded" to "Der Server antwortete {0}",
+    "select" to "Auswählen",
+    "selected_n" to "{0} ausgewählt",
+    "select_all" to "Alle",
+    "delete_selected" to "Löschen",
+    "delete_selected_title" to "{0} Links löschen?",
+    "delete_selected_text" to "Sie werden aus der Liste entfernt. Kanäle ohne Links verschwinden.",
+    "links_n" to "{0} Links",
+    "link_one" to "1 Link",
+    "edit_channel_title" to "Kanal bearbeiten",
+    "edit_link_title" to "Link bearbeiten",
+    "logo_url" to "Logo (Bild-URL)",
+    "delete_channel" to "Kanal und Links löschen",
+    "play_best" to "Besten Link abspielen",
+    "import_channel" to "Kanal, dem er zugeordnet wird",
+    "import_logo_opt" to "Symbol (URL, optional)"
 )
 
 internal val stringsIt: Map<String, String> = mapOf(
@@ -710,8 +770,8 @@ internal val stringsIt: Map<String, String> = mapOf(
     "remove_recent" to "Rimuovi dai recenti",
     "remove_list" to "Elimina dalla lista",
     "sync_updated" to "Lista aggiornata dal server: {0} canali",
-    "sync_uploaded" to "Lista caricata sul server: {0} canali",
     "server_list_date" to "Lista del server: {0}",
+    "sync_uploaded" to "Lista caricata sul server: {0} canali",
     "sync_upload_fail" to "✕ Impossibile caricare: {0}",
     "no_response" to "nessuna risposta",
     "lost_connection" to "Connessione al canale persa. Premi di nuovo per riprovare.",
@@ -779,7 +839,22 @@ internal val stringsIt: Map<String, String> = mapOf(
     "vlc_start_error" to "Impossibile avviare VLC: {0}",
     "save_dialog" to "Salva",
     "srv_no_address" to "Nessun indirizzo",
-    "srv_responded" to "Il server ha risposto {0}"
+    "srv_responded" to "Il server ha risposto {0}",
+    "select" to "Seleziona",
+    "selected_n" to "{0} selezionati",
+    "select_all" to "Tutti",
+    "delete_selected" to "Elimina",
+    "delete_selected_title" to "Eliminare {0} link?",
+    "delete_selected_text" to "Verranno rimossi dalla lista. I canali senza link scompaiono.",
+    "links_n" to "{0} link",
+    "link_one" to "1 link",
+    "edit_channel_title" to "Modifica canale",
+    "edit_link_title" to "Modifica link",
+    "logo_url" to "Logo (URL immagine)",
+    "delete_channel" to "Elimina canale e link",
+    "play_best" to "Riproduci il link migliore",
+    "import_channel" to "Canale a cui viene aggiunto",
+    "import_logo_opt" to "Icona (URL, facoltativo)"
 )
 
 internal val stringsPt: Map<String, String> = mapOf(
@@ -866,8 +941,8 @@ internal val stringsPt: Map<String, String> = mapOf(
     "remove_recent" to "Remover dos recentes",
     "remove_list" to "Excluir da lista",
     "sync_updated" to "Lista atualizada do servidor: {0} canais",
-    "sync_uploaded" to "Lista enviada ao servidor: {0} canais",
     "server_list_date" to "Lista do servidor: {0}",
+    "sync_uploaded" to "Lista enviada ao servidor: {0} canais",
     "sync_upload_fail" to "✕ Não foi possível enviar: {0}",
     "no_response" to "sem resposta",
     "lost_connection" to "A conexão com o canal foi perdida. Toque novamente para tentar de novo.",
@@ -935,6 +1010,21 @@ internal val stringsPt: Map<String, String> = mapOf(
     "vlc_start_error" to "Não foi possível iniciar o VLC: {0}",
     "save_dialog" to "Salvar",
     "srv_no_address" to "Sem endereço",
-    "srv_responded" to "O servidor respondeu {0}"
+    "srv_responded" to "O servidor respondeu {0}",
+    "select" to "Selecionar",
+    "selected_n" to "{0} selecionados",
+    "select_all" to "Todos",
+    "delete_selected" to "Excluir",
+    "delete_selected_title" to "Excluir {0} links?",
+    "delete_selected_text" to "Serão removidos da lista. Canais sem links desaparecem.",
+    "links_n" to "{0} links",
+    "link_one" to "1 link",
+    "edit_channel_title" to "Editar canal",
+    "edit_link_title" to "Editar link",
+    "logo_url" to "Logo (URL da imagem)",
+    "delete_channel" to "Excluir canal e links",
+    "play_best" to "Reproduzir o melhor link",
+    "import_channel" to "Canal ao qual é adicionado",
+    "import_logo_opt" to "Ícone (URL, opcional)"
 )
 

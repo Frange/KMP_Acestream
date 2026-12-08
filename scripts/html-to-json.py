@@ -78,7 +78,7 @@ def main():
             continue
         seen.add(h)
         title = ch if per_channel[(g, ch)] == 1 else f"{ch} (Opción {n})"
-        e = {"title": title, "hash": h}
+        e = {"title": title, "channel": ch, "hash": h}
         if g: e["group"] = g
         if logo: e["logo"] = logo
         channels.append(e)

@@ -25,6 +25,9 @@ data class UiPrefs(
     val remoteUpdatedAt: Long = 0
 )
 
+/** Name of the channel a link belongs to. */
+val StreamItem.channelName: String get() = channel.ifBlank { name }
+
 /** Local persistence for the channel library (favorites.json) and recents (recents.json). */
 object StreamFavoritesManager {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -67,6 +70,7 @@ object StreamFavoritesManager {
                 isFavorite = prev.isFavorite || it.isFavorite,
                 group = prev.group.ifBlank { it.group },
                 logo = prev.logo.ifBlank { it.logo },
+                channel = prev.channel.ifBlank { it.channel },
                 verified = prev.verified || it.verified,
                 failures = if (prev.verified || it.verified) 0 else minOf(prev.failures, it.failures)
             )

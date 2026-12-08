@@ -18,7 +18,7 @@ import kotlinx.serialization.json.contentOrNull
 object StreamImporter {
     private val HASH = Regex("(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
     private val ID_KEYS = listOf("hash", "id", "content_id", "contentId", "infohash", "acestream", "url", "link")
-    private val NAME_KEYS = listOf("title", "name", "channel", "label")
+    private val NAME_KEYS = listOf("title", "name", "label")
     private val GROUP_KEYS = listOf("group", "category", "group_title", "groupTitle")
     private val LOGO_KEYS = listOf("logo", "icon", "tvg_logo", "tvg-logo", "image")
 
@@ -58,7 +58,8 @@ object StreamImporter {
         }?.lowercase() ?: return null
         return StreamItem(
             id = id,
-            name = str(NAME_KEYS)?.trim() ?: id,
+            name = (str(NAME_KEYS) ?: str(listOf("channel")))?.trim() ?: id,
+            channel = str(listOf("channel"))?.trim().orEmpty(),
             group = str(GROUP_KEYS)?.trim().orEmpty(),
             logo = str(LOGO_KEYS)?.trim().orEmpty(),
             isFavorite = (obj["favorite"] as? JsonPrimitive)?.contentOrNull == "true",

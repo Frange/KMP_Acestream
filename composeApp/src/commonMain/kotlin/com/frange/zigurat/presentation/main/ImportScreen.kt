@@ -25,6 +25,7 @@ import com.frange.zigurat.shared.domain.model.StreamItem
 fun ImportScreen(
     existingCount: Int,
     existingGroups: List<String>,
+    existingChannels: List<String> = emptyList(),
     onBack: () -> Unit,
     onImport: (items: List<StreamItem>, replace: Boolean) -> Unit
 ) {
@@ -32,9 +33,20 @@ fun ImportScreen(
     var replace by remember { mutableStateOf(false) }
     val parsed = remember(text) { StreamImporter.parse(text) }
     // Per-channel edits made in the preview, kept while the text changes
-    val nameEdits = remember { mutableStateMapOf<String, String>() }
+    val channelEdits = remember { mutableStateMapOf<String, String>() }
+    val logoEdits = remember { mutableStateMapOf<String, String>() }
     val groupEdits = remember { mutableStateMapOf<String, String>() }
-    val items = parsed.map { it.copy(name = nameEdits[it.id] ?: it.name, group = groupEdits[it.id] ?: it.group) }
+    val items = parsed.map {
+        val ch = channelEdits[it.id]
+        it.copy(
+            channel = ch?.trim() ?: it.channel,
+            // a link named after its channel follows the channel name; titled links ("... (Opción 2)") keep their title
+            name = if (ch != null && it.channel.isBlank()) ch.trim() else it.name,
+            logo = logoEdits[it.id] ?: it.logo,
+            group = groupEdits[it.id] ?: it.group
+        )
+    }
+    val channelChoices = (existingChannels + parsed.map { it.channelName }).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     val groups = remember(items) { items.map { it.group }.filter { it.isNotBlank() }.distinct() }
     val groupChoices = (existingGroups + parsed.map { it.group }).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     var bulkGroup by remember { mutableStateOf("") }
@@ -106,7 +118,23 @@ fun ImportScreen(
                         ) {
                             ChannelAvatar(item, size = 34)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                CompactField(item.name, { nameEdits[item.id] = it }, "Nombre", Modifier.fillMaxWidth())
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    CompactField(item.channelName, { channelEdits[item.id] = it }, t("import_channel"), Modifier.weight(1f))
+                                    var openCh by remember { mutableStateOf(false) }
+                                    if (channelChoices.isNotEmpty()) Box {
+                                        Box(
+                                            Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f))
+                                                .clickable { openCh = true },
+                                            contentAlignment = Alignment.Center
+                                        ) { AppIcons.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, true, 12.dp) }
+                                        DropdownMenu(expanded = openCh, onDismissRequest = { openCh = false }) {
+                                            channelChoices.take(60).forEach { c ->
+                                                DropdownMenuItem(text = { Text(c, maxLines = 1) }, onClick = { openCh = false; channelEdits[item.id] = c })
+                                            }
+                                        }
+                                    }
+                                }
+                                CompactField(item.logo, { logoEdits[item.id] = it }, t("import_logo_opt"), Modifier.fillMaxWidth())
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     CompactField(item.group, { groupEdits[item.id] = it }, t("import_group_opt"), Modifier.weight(1f))
                                     var open by remember { mutableStateOf(false) }
