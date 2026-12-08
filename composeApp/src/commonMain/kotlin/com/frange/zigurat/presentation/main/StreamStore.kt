@@ -22,7 +22,9 @@ data class UiPrefs(
     val bufferSeconds: Int = 3,
     val autoBuffer: Boolean = true,
     /** When the server's list was last uploaded (epoch ms); 0 while unknown. */
-    val remoteUpdatedAt: Long = 0
+    val remoteUpdatedAt: Long = 0,
+    /** Width of the channel list on wide screens, in dp. */
+    val sidebarWidth: Int = 340
 )
 
 /** Name of the channel a link belongs to. */

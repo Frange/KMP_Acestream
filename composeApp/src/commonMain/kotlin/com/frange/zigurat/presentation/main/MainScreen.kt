@@ -21,6 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.key
@@ -182,6 +185,7 @@ private fun MainScreenContent(
         var lastRemoteHash by remember { mutableStateOf(initialUi.lastRemoteHash) }
         var syncStatus by remember { mutableStateOf("") }
         var remoteUpdatedAt by remember { mutableStateOf(initialUi.remoteUpdatedAt) }
+        var sidebarWidth by remember { mutableStateOf(initialUi.sidebarWidth.coerceIn(260, 800)) }
         var syncBusy by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
         var castEnabled by remember { mutableStateOf(initialUi.castEnabled) }
@@ -239,9 +243,9 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt) {
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth) {
             StreamFavoritesManager.saveUi(
-                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt)
+                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth)
             )
         }
         LaunchedEffect(language) { I18n.lang = language }
@@ -816,6 +820,7 @@ private fun MainScreenContent(
 
         BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
             val compact = maxWidth < 700.dp
+            val totalWidth = maxWidth
             Column(if (isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding()) {
                 if (!isFullscreen) update?.let { u ->
                     UpdateBanner(
@@ -834,7 +839,21 @@ private fun MainScreenContent(
                         sidebar(Modifier.fillMaxWidth().weight(1f))
                     }
                     else -> Row(Modifier.fillMaxWidth().weight(1f)) {
-                        sidebar(Modifier.width(340.dp).fillMaxHeight())
+                        sidebar(Modifier.width(sidebarWidth.dp).fillMaxHeight())
+                        // Drag this strip to resize the list; the width is remembered
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val maxSide = (totalWidth.value - 320f).coerceAtLeast(260f).toInt()
+                        Box(
+                            Modifier.width(8.dp).fillMaxHeight()
+                                .pointerHoverIcon(PointerIcon.Crosshair)
+                                .pointerInput(maxSide) {
+                                    detectHorizontalDragGestures { change, dx ->
+                                        change.consume()
+                                        sidebarWidth = (sidebarWidth + dx / density.density).toInt().coerceIn(260, maxSide.coerceAtMost(800))
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) { Box(Modifier.width(2.dp).fillMaxHeight(0.12f).clip(RoundedCornerShape(1.dp)).background(Color.White.copy(alpha = 0.18f))) }
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             player(Modifier.fillMaxWidth().weight(1f))
                             liveBar()
