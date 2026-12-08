@@ -869,7 +869,9 @@ private fun MainScreenContent(
         }
 
         BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
-            val compact = maxWidth < 700.dp
+            // A tablet always gets the wide layout (list beside the video), in either orientation; phones keep the stacked one
+            val tablet = rememberIsTablet()
+            val compact = maxWidth < 700.dp && !tablet
             val totalWidth = maxWidth
             Column(if (isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding()) {
                 if (!isFullscreen) update?.let { u ->
@@ -889,7 +891,8 @@ private fun MainScreenContent(
                         sidebar(Modifier.fillMaxWidth().weight(1f))
                     }
                     else -> Row(Modifier.fillMaxWidth().weight(1f)) {
-                        sidebar(Modifier.width(sidebarWidth.dp).fillMaxHeight())
+                        // never wider than leaves room for the video (a narrow tablet in portrait)
+                        sidebar(Modifier.width(sidebarWidth.coerceIn(260, maxOf(260, (totalWidth.value - 320f).toInt())).dp).fillMaxHeight())
                         // Drag this strip to resize the list; the width is remembered
                         val density = androidx.compose.ui.platform.LocalDensity.current
                         val maxSide = (totalWidth.value - 320f).coerceAtLeast(260f).toInt()
