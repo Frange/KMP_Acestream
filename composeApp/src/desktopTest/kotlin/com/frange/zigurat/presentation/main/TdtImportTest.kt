@@ -12,10 +12,12 @@ class TdtImportTest {
               {"format":"m3u8","url":"https://example.com/b.m3u8?id=[DEVICE_ID]"},
               {"format":"youtube","url":"https://example.com/yt"}]}]}]}]}"""
         val items = StreamImporter.parse(json)
-        assertEquals(1, items.size)
+        assertEquals(2, items.size)
         assertEquals("https://example.com/a.m3u8", items[0].id)
         assertEquals("Canal Uno", items[0].channel)
         assertEquals("Generalistas", items[0].group)
         assertEquals("https://example.com/a.m3u8", cleanContentId(items[0].id))
+        val r = resolveStreamUrl("https://example.com/p.m3u8?a=[LMT]&did=[DEVICE_ID]&ip=[IP]")
+        assert(r.startsWith("https://example.com/p.m3u8?a=0&did=") && r.endsWith("&ip=") && '[' !in r)
     }
 }

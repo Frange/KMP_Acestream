@@ -52,8 +52,8 @@ object StreamImporter {
                     (chan["options"] as? JsonArray)?.forEach { op ->
                         val o = op as? JsonObject ?: return@forEach
                         val url = str(o, "url")
-                        // templated addresses ([DEVICE_ID]...) cannot be played as they are
-                        if (str(o, "format") == "m3u8" && url.startsWith("http") && '[' !in url && name.isNotBlank())
+                        // templated addresses ([DEVICE_ID]...) are filled in when played
+                        if (str(o, "format") == "m3u8" && url.startsWith("http") && name.isNotBlank())
                             out += StreamItem(id = url, name = name, channel = name, group = str(ambit, "name"), logo = str(chan, "logo"))
                     }
                 }

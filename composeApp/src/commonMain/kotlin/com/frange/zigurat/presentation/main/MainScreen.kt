@@ -102,6 +102,16 @@ private val HASH_40 = Regex("(?<![0-9a-fA-F])[0-9a-fA-F]{40}(?![0-9a-fA-F])")
 /** A plain stream address (HLS...) instead of an Ace Stream content id. */
 internal fun isDirectUrl(id: String) = id.startsWith("http://") || id.startsWith("https://")
 
+/** Fills the ad/device placeholders of templated addresses (`[DEVICE_ID]`, `[LMT]`...) the way a web player would. */
+internal fun resolveStreamUrl(url: String): String = Regex("\\[([A-Z_]+)]").replace(url.trim()) {
+    when (it.groupValues[1]) {
+        "DEVICE_ID" -> java.util.UUID.randomUUID().toString()
+        "LMT", "DNS" -> "0"
+        "US_PRIVACY" -> "1---"
+        else -> ""
+    }
+}
+
 /** Extracts the content id from `acestream://<id>`, `acestream:?content_id=<id>` or a bare id. */
 internal fun cleanContentId(rawId: String): String {
     val t = rawId.trim()

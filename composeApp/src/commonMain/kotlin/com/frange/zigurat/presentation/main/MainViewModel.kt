@@ -55,7 +55,7 @@ class MainViewModel(
     fun playSecondary(contentId: String) {
         if (contentId.isBlank()) return
         stopSecondary()
-        if (isDirectUrl(contentId)) { _secondary.value = SecondaryState(contentId, contentId, loading = false); return }
+        if (isDirectUrl(contentId)) { _secondary.value = SecondaryState(contentId, resolveStreamUrl(contentId), loading = false); return }
         _secondary.value = SecondaryState(contentId)
         viewModelScope.launch {
             val result = engineRepository.getStreamUrl(contentId.trim())
@@ -87,7 +87,7 @@ class MainViewModel(
             // plain stream address: no engine involved
             loadJob?.cancel()
             _engineUp.value = true
-            _uiState.value = MainUiState.Playing(contentId.trim(), null, null)
+            _uiState.value = MainUiState.Playing(resolveStreamUrl(contentId), null, null)
             return
         }
 
@@ -120,7 +120,7 @@ class MainViewModel(
     suspend fun probe(contentId: String): Int? {
         if (isDirectUrl(contentId)) return withContext(Dispatchers.IO) {
             try {
-                val c = URL(contentId).openConnection() as java.net.HttpURLConnection
+                val c = URL(resolveStreamUrl(contentId)).openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 5000; c.readTimeout = 8000
                 c.setRequestProperty("User-Agent", "Mozilla/5.0")
                 val ok = c.responseCode in 200..299 && c.inputStream.use { it.read(ByteArray(2048)) > 0 }
