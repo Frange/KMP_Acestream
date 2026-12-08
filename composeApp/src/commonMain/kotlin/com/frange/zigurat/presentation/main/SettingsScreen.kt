@@ -48,7 +48,7 @@ fun SettingsScreen(
     newVersion: String? = null,
     checking: Boolean = false,
     checkLabel: String = "",
-    onCheckLinks: () -> Unit = {},
+    onCheckLinks: (all: Boolean) -> Unit = {},
     onResetTicks: () -> Unit = {},
     autoCheck: Boolean = true,
     onAutoCheck: (Boolean) -> Unit = {},
@@ -210,10 +210,16 @@ fun SettingsScreen(
                         title(t("check_title"))
                         toggle(t("check_auto"), autoCheck, onAutoCheck)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onCheckLinks) { Text(checkLabel) }
+                            if (checking) OutlinedButton(onClick = { onCheckLinks(false) }) { Text(checkLabel) }
+                            else {
+                                OutlinedButton(onClick = { onCheckLinks(false) }) { Text(t("check_links")) }
+                                OutlinedButton(onClick = { onCheckLinks(true) }) { Text(t("check_all")) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { confirmReset = true }) { Text(t("reset_ticks")) }
                             OutlinedButton(onClick = onOrganize) { Text(t("organize_btn")) }
                         }
-                        OutlinedButton(onClick = { confirmReset = true }) { Text(t("reset_ticks")) }
                     }
                 }
             }

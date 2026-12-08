@@ -477,35 +477,52 @@ private fun MainScreenContent(
             if (recents.any { it.id == id }) saveRecents(mark(recents))
         }
 
-        /** Tests links one at a time, without loading video. [retryFailed] also re-tests the ones marked with an X. */
-        fun startLinkCheck(retryFailed: Boolean, manual: Boolean) {
+        /**
+         * Tests links without loading video, three at a time. [all] = every link, even the ones with a green tick;
+         * otherwise only those without it (X and never tried). The automatic run ([manual] = false) skips links already
+         * seen alive and waits while something is being watched.
+         */
+        fun startLinkCheck(all: Boolean, manual: Boolean) {
             if (checkJob != null) return
-            // links already seen alive (speed known) are not re-tested; failed ones are, when asked to
-            val ids = library.filter { !it.verified && if (it.failures > 0) retryFailed else it.speed == 0 }.map { it.id }.distinct()
+            val ids = library.filter {
+                when {
+                    all -> true
+                    manual -> !it.verified || it.failures > 0
+                    else -> !it.verified && (it.failures > 0 || it.speed == 0)
+                }
+            }.map { it.id }.distinct()
             if (ids.isEmpty()) { if (manual) syncStatus = t("check_none"); return }
             checkTotal = ids.size; checkDone = 0
             autoCheckAt = System.currentTimeMillis()
             checkJob = scope.launch {
                 try {
-                    for (id in ids) {
-                        // never compete with something the user is watching
-                        while (viewModel.uiState.value !is MainUiState.Idle) kotlinx.coroutines.delay(2000)
-                        val speed = viewModel.probe(id)
-                        val wasFailed = library.any { it.id == id && it.failures > 0 }
-                        // Alive is not the same as playable: only really playing a link earns the tick (markVerified)
-                        if (speed != null) markAlive(id, speed) else if (!wasFailed) markFailed(id)
-                        checkDone++
+                    val next = java.util.concurrent.atomic.AtomicInteger(0)
+                    kotlinx.coroutines.coroutineScope {
+                        repeat(3) {
+                            launch {
+                                while (true) {
+                                    val id = ids.getOrNull(next.getAndIncrement()) ?: break
+                                    // the automatic run never competes with something being watched
+                                    if (!manual) while (viewModel.uiState.value.let { it is MainUiState.Playing || it is MainUiState.Loading }) kotlinx.coroutines.delay(2000)
+                                    val speed = viewModel.probe(id)
+                                    val wasFailed = library.any { it.id == id && it.failures > 0 }
+                                    // Alive is not the same as playable: only really playing a link earns the tick (markVerified)
+                                    if (speed != null) markAlive(id, speed) else if (!wasFailed) markFailed(id)
+                                    checkDone++
+                                }
+                            }
+                        }
                     }
                 } finally { checkJob = null }
             }
         }
-        fun toggleLinkCheck() {
-            if (checkJob != null) { checkJob?.cancel(); checkJob = null } else startLinkCheck(retryFailed = true, manual = true)
+        fun toggleLinkCheck(all: Boolean) {
+            if (checkJob != null) { checkJob?.cancel(); checkJob = null } else startLinkCheck(all = all, manual = true)
         }
         // Background check: once the list is loaded, and again every 12 hours while the app stays open
         LaunchedEffect(autoCheck, library.isNotEmpty()) {
             while (autoCheck && library.isNotEmpty()) {
-                if (System.currentTimeMillis() - autoCheckAt > 12 * 3600_000L) startLinkCheck(retryFailed = true, manual = false)
+                if (System.currentTimeMillis() - autoCheckAt > 12 * 3600_000L) startLinkCheck(all = false, manual = false)
                 kotlinx.coroutines.delay(30 * 60_000L)
             }
         }
@@ -655,8 +672,8 @@ private fun MainScreenContent(
                 onCheckUpdate = { updateScope.launch { runUpdateCheck(manual = true) } },
                 onBuffer = { secs, auto -> autoBuffer = auto; if (secs != null) bufferSeconds = secs },
                 language = language, onLanguage = { language = it }, newVersion = update?.version,
-                checking = checkJob != null, checkLabel = if (checkJob != null) t("check_stop", checkDone, checkTotal) else t("check_links"),
-                onCheckLinks = ::toggleLinkCheck,
+                checking = checkJob != null, checkLabel = t("check_stop", checkDone, checkTotal),
+                onCheckLinks = { all -> toggleLinkCheck(all) },
                 onResetTicks = { saveLibrary(library.map { it.copy(verified = false, failures = 0, speed = 0) }); saveRecents(recents.map { it.copy(verified = false, failures = 0, speed = 0) }); resultsTick++ },
                 autoCheck = autoCheck, onAutoCheck = { autoCheck = it },
                 uploadPassword = uploadPassword, onUploadPassword = { uploadPassword = it },
