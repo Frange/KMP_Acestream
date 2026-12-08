@@ -188,6 +188,10 @@ private fun MainScreenContent(
         var remoteUpdatedAt by remember { mutableStateOf(initialUi.remoteUpdatedAt) }
         var sidebarWidth by remember { mutableStateOf(initialUi.sidebarWidth.coerceIn(260, 800)) }
         var castBuffer by remember { mutableStateOf(initialUi.castBufferSeconds.coerceIn(3, 60)) }
+        var autoUpdate by remember { mutableStateOf(initialUi.autoUpdate) }
+        var updateProgress by remember { mutableStateOf<Int?>(null) }
+        var updateReady by remember { mutableStateOf<String?>(null) }
+        var updateError by remember { mutableStateOf<String?>(null) }
         var syncBusy by remember { mutableStateOf(false) }
         var showSettings by remember { mutableStateOf(false) }
         var castEnabled by remember { mutableStateOf(initialUi.castEnabled) }
@@ -224,6 +228,19 @@ private fun MainScreenContent(
         var failureCounted by remember { mutableStateOf(false) }
         var clockMs by remember { mutableLongStateOf(0L) }
         val updateAction = rememberUpdateAction()
+        // Desktop: the app downloads the new version and swaps its own files; elsewhere the system installer is used
+        val selfUpdate = remember { SelfUpdate.backend?.takeIf { it.supported() } }
+        fun downloadUpdate(u: UpdateInfo) {
+            val su = selfUpdate ?: return
+            if (updateProgress != null || updateReady == u.version || u.downloadUrl == null) return
+            updateProgress = 0; updateError = null
+            scope.launch {
+                val r = su.download(u) { updateProgress = it }
+                updateProgress = null
+                if (r.isSuccess) updateReady = u.version else updateError = r.exceptionOrNull()?.message ?: ""
+            }
+        }
+        val startUpdate: (UpdateInfo) -> Unit = { u -> if (selfUpdate != null && u.downloadUrl != null) downloadUpdate(u) else updateAction(u) }
         var query by remember { mutableStateOf("") }
         var groupFilter by remember { mutableStateOf<String?>(null) }
         var showImport by remember { mutableStateOf(false) }
@@ -245,9 +262,9 @@ private fun MainScreenContent(
         val clipboard = LocalClipboardManager.current
         fun copy(text: String) = clipboard.setText(AnnotatedString(text))
 
-        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer) {
+        LaunchedEffect(tab, expanded, ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer, autoUpdate) {
             StreamFavoritesManager.saveUi(
-                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer)
+                UiPrefs(tab, expanded.toList(), ignoredUpdate, serverHost, autoSync, lastRemoteHash, castEnabled, language, bufferSeconds, autoBuffer, remoteUpdatedAt, sidebarWidth, castBuffer, autoUpdate)
             )
         }
         LaunchedEffect(language) { I18n.lang = language }
@@ -281,6 +298,12 @@ private fun MainScreenContent(
                 runUpdateCheck(manual = false)
                 kotlinx.coroutines.delay(4 * 3600_000L)
             }
+        }
+
+        // A newly found version is downloaded by itself when the option is on (desktop)
+        LaunchedEffect(update?.version, autoUpdate) {
+            val u = update
+            if (u != null && autoUpdate && selfUpdate != null) downloadUpdate(u)
         }
 
         fun saveLibrary(list: List<StreamItem>) {
@@ -551,6 +574,7 @@ private fun MainScreenContent(
                 onBuffer = { secs, auto -> autoBuffer = auto; if (secs != null) bufferSeconds = secs },
                 language = language, onLanguage = { language = it },
                 castBuffer = castBuffer, onCastBuffer = { castBuffer = it },
+                autoUpdate = autoUpdate, onAutoUpdate = { autoUpdate = it }, showAutoUpdate = selfUpdate != null,
                 onDownload = { syncDown(manual = true) },
                 onUpload = { syncUp() },
                 onOrganize = {
@@ -877,7 +901,9 @@ private fun MainScreenContent(
                 if (!isFullscreen) update?.let { u ->
                     UpdateBanner(
                         info = u,
-                        onDownload = { updateAction(u) },
+                        progress = updateProgress, ready = updateReady == u.version, error = updateError,
+                        onRestart = { selfUpdate?.applyAndRestart()?.onSuccess { System.exit(0) } },
+                        onDownload = { startUpdate(u) },
                         onDismiss = { ignoredUpdate = u.version; update = null }
                     )
                 }
@@ -929,7 +955,7 @@ private fun MainScreenContent(
                     }
                 },
                 confirmButton = {
-                    Button(onClick = { updateAction(u); updateDialogOpen = false }) { Text(t("update_download")) }
+                    Button(onClick = { startUpdate(u); updateDialogOpen = false }) { Text(t("update_download")) }
                 },
                 dismissButton = {
                     Row {
@@ -1783,19 +1809,28 @@ private fun SidebarField(value: String, onChange: (String) -> Unit, hint: String
 
 
 @Composable
-private fun UpdateBanner(info: UpdateInfo, onDownload: () -> Unit, onDismiss: () -> Unit) {
+private fun UpdateBanner(
+    info: UpdateInfo, progress: Int?, ready: Boolean, error: String?,
+    onRestart: () -> Unit, onDownload: () -> Unit, onDismiss: () -> Unit
+) {
     Row(
         Modifier.fillMaxWidth().background(Accent.copy(alpha = 0.18f)).padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            t("update_banner", info.version, AppInfo.VERSION),
+            when {
+                ready -> t("update_ready", info.version)
+                progress != null -> t("update_downloading", info.version, progress)
+                error != null -> t("update_failed_auto", error)
+                else -> t("update_banner", info.version, AppInfo.VERSION)
+            },
             fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f)
         )
-        Text(
-            t("update_download"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Accent).clickable(onClick = onDownload)
+        if (progress == null) Text(
+            t(if (ready) "update_restart" else "update_download"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (ready) VerifiedGreen.copy(alpha = 0.85f) else Accent)
+                .clickable(onClick = if (ready) onRestart else onDownload)
                 .padding(horizontal = 12.dp, vertical = 5.dp)
         )
         Box(Modifier.clip(CircleShape).clickable(onClick = onDismiss).padding(5.dp), contentAlignment = Alignment.Center) {

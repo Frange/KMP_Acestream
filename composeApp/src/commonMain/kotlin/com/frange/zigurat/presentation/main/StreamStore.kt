@@ -26,7 +26,9 @@ data class UiPrefs(
     /** Width of the channel list on wide screens, in dp. */
     val sidebarWidth: Int = 340,
     /** Seconds of reserve when the app re-streams a video to a TV. */
-    val castBufferSeconds: Int = 15
+    val castBufferSeconds: Int = 15,
+    /** Download new versions as soon as they are found (desktop). */
+    val autoUpdate: Boolean = true
 )
 
 /** Name of the channel a link belongs to. */

@@ -186,7 +186,13 @@ internal val stringsEs: Map<String, String> = mapOf(
     "cast_buffer" to "Buffer para la tele",
     "cast_buffer_help" to "Segundos de reserva al enviar a la tele desde el ordenador. Más segundos = menos microcortes, pero la imagen llega más tarde.",
     "cast_casting_now" to "Enviando a la TV",
-    "cast_stop_now" to "Parar envío"
+    "cast_stop_now" to "Parar envío",
+    "update_downloading" to "Descargando la versión {0}… {1}%",
+    "update_ready" to "Versión {0} lista para instalar",
+    "update_restart" to "Reiniciar y actualizar",
+    "update_auto" to "Descargar las actualizaciones automáticamente",
+    "update_auto_help" to "Al detectar una versión nueva se descarga sola; tú decides cuándo reiniciar para instalarla.",
+    "update_failed_auto" to "No se pudo descargar la actualización: {0}"
 )
 
 internal val stringsEn: Map<String, String> = mapOf(
@@ -373,7 +379,13 @@ internal val stringsEn: Map<String, String> = mapOf(
     "cast_buffer" to "TV buffer",
     "cast_buffer_help" to "Seconds of reserve when sending to the TV from the computer. More seconds = fewer micro-cuts, but the picture arrives later.",
     "cast_casting_now" to "Casting to the TV",
-    "cast_stop_now" to "Stop casting"
+    "cast_stop_now" to "Stop casting",
+    "update_downloading" to "Downloading version {0}… {1}%",
+    "update_ready" to "Version {0} ready to install",
+    "update_restart" to "Restart and update",
+    "update_auto" to "Download updates automatically",
+    "update_auto_help" to "A new version downloads by itself; you decide when to restart to install it.",
+    "update_failed_auto" to "Could not download the update: {0}"
 )
 
 internal val stringsFr: Map<String, String> = mapOf(
@@ -560,7 +572,13 @@ internal val stringsFr: Map<String, String> = mapOf(
     "cast_buffer" to "Tampon pour la télé",
     "cast_buffer_help" to "Secondes de réserve lors de l'envoi à la télé depuis l'ordinateur. Plus de secondes = moins de micro-coupures, mais l'image arrive plus tard.",
     "cast_casting_now" to "Diffusion vers la télé",
-    "cast_stop_now" to "Arrêter l'envoi"
+    "cast_stop_now" to "Arrêter l'envoi",
+    "update_downloading" to "Téléchargement de la version {0}… {1} %",
+    "update_ready" to "Version {0} prête à installer",
+    "update_restart" to "Redémarrer et mettre à jour",
+    "update_auto" to "Télécharger les mises à jour automatiquement",
+    "update_auto_help" to "Une nouvelle version se télécharge seule ; vous choisissez quand redémarrer pour l'installer.",
+    "update_failed_auto" to "Impossible de télécharger la mise à jour : {0}"
 )
 
 internal val stringsDe: Map<String, String> = mapOf(
@@ -747,7 +765,13 @@ internal val stringsDe: Map<String, String> = mapOf(
     "cast_buffer" to "Puffer für den Fernseher",
     "cast_buffer_help" to "Sekunden Reserve beim Senden vom Computer an den Fernseher. Mehr Sekunden = weniger Aussetzer, aber das Bild kommt später.",
     "cast_casting_now" to "Wird an den Fernseher gesendet",
-    "cast_stop_now" to "Senden beenden"
+    "cast_stop_now" to "Senden beenden",
+    "update_downloading" to "Version {0} wird geladen… {1} %",
+    "update_ready" to "Version {0} bereit zur Installation",
+    "update_restart" to "Neu starten und aktualisieren",
+    "update_auto" to "Updates automatisch laden",
+    "update_auto_help" to "Eine neue Version wird von selbst geladen; du entscheidest, wann du zum Installieren neu startest.",
+    "update_failed_auto" to "Update konnte nicht geladen werden: {0}"
 )
 
 internal val stringsIt: Map<String, String> = mapOf(
@@ -934,7 +958,13 @@ internal val stringsIt: Map<String, String> = mapOf(
     "cast_buffer" to "Buffer per la TV",
     "cast_buffer_help" to "Secondi di riserva quando si invia alla TV dal computer. Più secondi = meno micro-interruzioni, ma l'immagine arriva più tardi.",
     "cast_casting_now" to "Invio alla TV",
-    "cast_stop_now" to "Ferma l'invio"
+    "cast_stop_now" to "Ferma l'invio",
+    "update_downloading" to "Download della versione {0}… {1}%",
+    "update_ready" to "Versione {0} pronta da installare",
+    "update_restart" to "Riavvia e aggiorna",
+    "update_auto" to "Scarica gli aggiornamenti automaticamente",
+    "update_auto_help" to "Una nuova versione si scarica da sola; tu decidi quando riavviare per installarla.",
+    "update_failed_auto" to "Impossibile scaricare l'aggiornamento: {0}"
 )
 
 internal val stringsPt: Map<String, String> = mapOf(
@@ -1121,6 +1151,12 @@ internal val stringsPt: Map<String, String> = mapOf(
     "cast_buffer" to "Buffer para a TV",
     "cast_buffer_help" to "Segundos de reserva ao enviar para a TV a partir do computador. Mais segundos = menos microcortes, mas a imagem chega mais tarde.",
     "cast_casting_now" to "Enviando para a TV",
-    "cast_stop_now" to "Parar envio"
+    "cast_stop_now" to "Parar envio",
+    "update_downloading" to "Baixando a versão {0}… {1}%",
+    "update_ready" to "Versão {0} pronta para instalar",
+    "update_restart" to "Reiniciar e atualizar",
+    "update_auto" to "Baixar as atualizações automaticamente",
+    "update_auto_help" to "Uma versão nova é baixada sozinha; você decide quando reiniciar para instalar.",
+    "update_failed_auto" to "Não foi possível baixar a atualização: {0}"
 )
 

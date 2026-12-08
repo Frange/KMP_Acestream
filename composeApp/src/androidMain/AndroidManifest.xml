@@ -51,6 +51,10 @@
             android:stopWithTask="true"
             android:foregroundServiceType="dataSync" />
 
+        <receiver
+            android:name=".presentation.main.UpdateResultReceiver"
+            android:exported="false" />
+
         <!-- Receiver para el Widget Glance -->
         <receiver
             android:name=".widget.CoasterWidgetReceiver"

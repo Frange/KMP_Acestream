@@ -37,6 +37,9 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     onLanguage: (String) -> Unit,
     castBuffer: Int = 15,
+    autoUpdate: Boolean = true,
+    onAutoUpdate: (Boolean) -> Unit = {},
+    showAutoUpdate: Boolean = false,
     onCastBuffer: (Int) -> Unit = {},
     onDownload: () -> Unit,
     onUpload: () -> Unit,
@@ -134,6 +137,13 @@ fun SettingsScreen(
 
             HorizontalDivider()
             Text(t("settings_about"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (showAutoUpdate) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Switch(checked = autoUpdate, onCheckedChange = onAutoUpdate)
+                Column {
+                    Text(t("update_auto"), fontSize = 13.sp)
+                    Text(t("update_auto_help"), fontSize = 11.sp, color = muted)
+                }
+            }
             OutlinedButton(enabled = !checkingUpdate, onClick = onCheckUpdate) { Text(t("update_check")) }
             if (updateStatus.isNotBlank()) Text(updateStatus, fontSize = 12.sp, color = muted)
             Text("Zigurat Player ${AppInfo.VERSION}", fontSize = 12.sp, color = muted)

@@ -167,6 +167,7 @@ fun launchEngine() {
 fun main(args: Array<String>) {
     com.frange.zigurat.presentation.main.StreamFavoritesManager.migrateLegacyDir()
     com.frange.zigurat.presentation.main.TvRelay.backend = com.frange.zigurat.relay.DesktopTvRelay()
+    com.frange.zigurat.presentation.main.SelfUpdate.backend = com.frange.zigurat.update.DesktopSelfUpdate()
     System.setProperty("compose.swing.render.on.top", "false")
     System.setProperty("compose.interop.blending", "true")
     System.setProperty("apple.awt.graphics.EnableQ2DX", "true")
