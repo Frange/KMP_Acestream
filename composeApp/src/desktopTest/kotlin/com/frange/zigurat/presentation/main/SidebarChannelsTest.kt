@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.runComposeUiTest
 import com.frange.zigurat.shared.domain.model.StreamItem
 import kotlin.test.Test
@@ -66,5 +67,36 @@ class SidebarChannelsTest {
         onAllNodesWithText("Eliminar").let { it[it.fetchSemanticsNodes().size - 1].performClick() }
         waitForIdle()
         assertEquals(listOf(h3), library.map { it.id })
+    }
+
+    /** Dragging a link of one channel onto another channel moves it there. */
+    @Test fun linkDragsToAnotherChannel() = runComposeUiTest {
+        var library by mutableStateOf(lib)
+        val moves = mutableListOf<String>()
+        setContent {
+            MaterialTheme {
+                Sidebar(
+                    modifier = Modifier.fillMaxSize(), expanded = setOf("g:G", "g:G|c:canal a"), onToggleSection = {}, onMoveGroup = { _, _ -> },
+                    onDropGroup = { _, _ -> }, onDropChannel = { _, _, _, _ -> }, onPinGroup = {},
+                    library = library, recents = emptyList(), allGroups = listOf("G"),
+                    onManageGroups = {}, currentId = null, quickInput = "", onQuickInput = {},
+                    tab = 0, onTab = {}, query = "", onQuery = {},
+                    canAddSecond = false, onAddSecond = {}, onPlay = {}, onPlayQuick = {},
+                    pickingSecond = false, onToggleFavorite = {}, onEdit = {}, onCopy = {},
+                    onUngroup = {}, onDelete = {}, onImport = {}, onExport = {}, onSettings = {},
+                    onMoveLink = { id, _, _, ch, _ -> moves += "$id->$ch" }
+                )
+            }
+        }
+        waitForIdle()
+        val b = onNodeWithText("Canal B").fetchSemanticsNode().boundsInRoot
+        onNodeWithText(h2).performMouseInput {
+            moveTo(center); press()
+            val dy = (b.top + b.bottom) / 2 - center.y
+            repeat(20) { moveBy(androidx.compose.ui.geometry.Offset(0f, dy / 20)) }
+            release()
+        }
+        waitForIdle()
+        assertEquals(listOf("$h2->Canal B"), moves)
     }
 }

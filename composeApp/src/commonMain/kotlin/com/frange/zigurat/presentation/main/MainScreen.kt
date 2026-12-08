@@ -801,6 +801,17 @@ private fun MainScreenContent(
                     else saveLibrary(library.filter { it.id !in gone })
                 },
                 onToggleChannelFavorite = ::toggleChannelFavorite,
+                onMoveLink = { id, refId, after, channel, group ->
+                    val item = library.find { it.id == id }
+                    if (item != null) {
+                        val moved = item.copy(channel = channel, group = group ?: item.group)
+                        val l = library.filter { it.id != id }.toMutableList()
+                        val at = l.indexOfFirst { it.id == refId }.let { if (it < 0) l.size else if (after) it + 1 else it }
+                        l.add(at, moved)
+                        saveLibrary(l)
+                        saveRecents(recents.map { if (it.id == id) it.copy(channel = channel, group = group ?: it.group) else it })
+                    }
+                },
                 onMerge = { ids ->
                     mergeIds = ids
                     mergeName = library.firstOrNull { it.id == ids.firstOrNull() }?.channelName.orEmpty()
@@ -1106,7 +1117,9 @@ internal fun Sidebar(
     onToggleChannelFavorite: (List<StreamItem>) -> Unit = {},
     onDeleteMany: (List<String>) -> Unit = {},
     /** Gather these links under one channel (asks for its name). */
-    onMerge: (List<String>) -> Unit = {}
+    onMerge: (List<String>) -> Unit = {},
+    /** A link dropped on a channel: id, neighbour link, after it?, channel name, group (null: unchanged). */
+    onMoveLink: (id: String, refId: String?, after: Boolean, channel: String, group: String?) -> Unit = { _, _, _, _, _ -> }
 ) {
     val searching = query.isNotBlank()
     var selecting by remember { mutableStateOf(false) }
@@ -1165,6 +1178,7 @@ internal fun Sidebar(
     val groupsNow by rememberUpdatedState(allGroups)
     val dropGroup by remember { mutableStateOf(onDropGroup, referentialEqualityPolicy()) }.apply { value = onDropGroup }
     val dropChannel by remember { mutableStateOf(onDropChannel, referentialEqualityPolicy()) }.apply { value = onDropChannel }
+    val onMoveLinkNow by rememberUpdatedState(onMoveLink)
     val listState = rememberLazyListState()
     var pointerY by remember { mutableFloatStateOf(0f) }
     var dropTarget by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -1262,7 +1276,26 @@ internal fun Sidebar(
                         dropChannel(ids, libraryNow.lastOrNull { it.group.isBlank() && it.id !in ids }?.id, true, "")
                 }
             }
-            is SidebarRow.Channel -> Unit
+            is SidebarRow.Channel -> {
+                // A link joins the channel it is dropped on (or on one of whose links), in that spot
+                val tgtChan = when (target) {
+                    is SidebarRow.Chan -> target
+                    is SidebarRow.Channel -> rowsNow.filterIsInstance<SidebarRow.Chan>()
+                        .firstOrNull { c -> c.section == target.section && c.links.any { it.id == target.item.id } }
+                    is SidebarRow.Header -> null
+                } ?: return
+                val grp = when {
+                    tgtChan.section.startsWith("g:") -> tgtChan.links.first().group
+                    else -> null
+                }
+                val ref = when {
+                    target is SidebarRow.Channel && target.item.id != dragged.item.id -> target.item.id
+                    after -> tgtChan.links.last().id
+                    else -> tgtChan.links.first().id
+                }
+                if (ref == dragged.item.id) return
+                onMoveLinkNow(dragged.item.id, ref, after, tgtChan.name, grp)
+            }
         }
     }
 
@@ -1378,7 +1411,7 @@ internal fun Sidebar(
                     }) { row ->
                         val rk = rowKeyOf(row)
                         val isDragged = dragKey == rk
-                        val draggable = dragEnabled && (row is SidebarRow.Chan || (row is SidebarRow.Header && row.key.startsWith("g:")))
+                        val draggable = dragEnabled && (row is SidebarRow.Chan || (row is SidebarRow.Channel && row.indented) || (row is SidebarRow.Header && row.key.startsWith("g:")))
                         // The gesture sits OUTSIDE the translated layer: inside it, the row following the pointer
                         // would shrink the deltas it receives and the drag would drift or stall.
                         val rowMod = Modifier
