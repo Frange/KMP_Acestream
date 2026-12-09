@@ -771,6 +771,7 @@ private fun MainScreenContent(
                                 onToggleFullScreen = onToggleFullscreen,
                                 onFirstFrame = { everRendered = true; markVerified(currentId) },
                                 onProblem = { reconnect() },
+                                onStop = { reconnects = 0; viewModel.stopPlayback() },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

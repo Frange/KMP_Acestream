@@ -58,6 +58,7 @@ fun VlcVideoPlayer(
     startMuted: Boolean,
     showFullscreen: Boolean = true,
     onHealth: (PlayerHealth) -> Unit = {},
+    onStop: (() -> Unit)? = null,
     modifier: Modifier
 ) {
     val healthCallback by rememberUpdatedState(onHealth)
@@ -187,6 +188,8 @@ fun VlcVideoPlayer(
                     player?.controls()?.setPause(playing)
                     playing = !playing
                 }) { if (playing) AppIcons.Pause(Color.White, 18.dp) else AppIcons.Play(Color.White, 18.dp) }
+
+                if (onStop != null) RoundButton(onClick = onStop) { AppIcons.Stop(Color.White, 18.dp) }
 
                 RoundButton(onClick = {
                     muted = !muted

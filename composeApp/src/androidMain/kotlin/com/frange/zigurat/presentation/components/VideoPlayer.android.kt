@@ -14,7 +14,8 @@ actual fun VideoPlayer(
     startMuted: Boolean,
     showFullscreen: Boolean,
     onHealth: (PlayerHealth) -> Unit,
+    onStop: (() -> Unit)?,
     modifier: Modifier
 ) {
-    AndroidVideoPlayer(url, onToggleFullScreen, onFirstFrame, onProblem, startMuted, showFullscreen, onHealth, initialBufferSeconds, modifier)
+    AndroidVideoPlayer(url, onToggleFullScreen, onFirstFrame, onProblem, startMuted, showFullscreen, onHealth, initialBufferSeconds, onStop, modifier)
 }

@@ -43,6 +43,7 @@ fun AndroidVideoPlayer(
     showFullscreen: Boolean = true,
     onHealth: (PlayerHealth) -> Unit = {},
     bufferSeconds: Int = 3,
+    onStop: (() -> Unit)? = null,
     modifier: Modifier
 ) {
     val problem by rememberUpdatedState(onProblem)
@@ -146,6 +147,8 @@ fun AndroidVideoPlayer(
                     exo.playWhenReady = playing
                     controlsUntil = System.currentTimeMillis() + 3500
                 }) { if (playing) AppIcons.Pause(Color.White, 18.dp) else AppIcons.Play(Color.White, 18.dp) }
+
+                if (onStop != null) Round({ onStop() }) { AppIcons.Stop(Color.White, 18.dp) }
 
                 Round({
                     muted = !muted

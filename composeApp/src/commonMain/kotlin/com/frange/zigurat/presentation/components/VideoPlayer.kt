@@ -16,5 +16,7 @@ expect fun VideoPlayer(
     /** Show the full-screen button in the control bar (only one pane needs it in the split view). */
     showFullscreen: Boolean = true,
     onHealth: (PlayerHealth) -> Unit = {},
+    /** Shows a stop button next to pause: ends the playback and returns to the empty player. */
+    onStop: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 )

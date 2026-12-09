@@ -35,6 +35,13 @@ object AppIcons {
     }
 
     @Composable
+    fun Stop(color: Color, size: Dp = 20.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        drawRect(color, Offset(w * 0.2f, h * 0.2f), Size(w * 0.6f, h * 0.6f))
+    }
+
+    @Composable
     fun Volume(color: Color, muted: Boolean, size: Dp = 20.dp) = Canvas(Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
