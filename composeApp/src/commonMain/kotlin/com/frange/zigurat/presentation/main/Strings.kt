@@ -39,6 +39,7 @@ internal val stringsEs: Map<String, String> = mapOf(
     "check_all" to "Comprobar todos",
     "check_stop" to "Parar comprobación ({0}/{1})",
     "check_none" to "No hay enlaces que comprobar",
+    "check_unknown" to "✕ {0} enlaces sin comprobar: el motor no respondía",
     "sync_download" to "Descargar ahora",
     "settings_shared" to "Lista compartida en casa",
     "settings_shared_help" to "Guarda tu lista en un servidor de tu red (por ejemplo una Raspberry) y todos tus dispositivos la usarán. Si el servidor no responde, la lista no se actualiza.",

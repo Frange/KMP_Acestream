@@ -498,6 +498,7 @@ private fun MainScreenContent(
             checkJob = scope.launch {
                 try {
                     val next = java.util.concurrent.atomic.AtomicInteger(0)
+                    val unknown = java.util.concurrent.atomic.AtomicInteger(0)
                     kotlinx.coroutines.coroutineScope {
                         repeat(3) {
                             launch {
@@ -508,12 +509,18 @@ private fun MainScreenContent(
                                     val speed = viewModel.probe(id)
                                     val wasFailed = library.any { it.id == id && it.failures > 0 }
                                     // Alive is not the same as playable: only really playing a link earns the tick (markVerified)
-                                    if (speed != null) markAlive(id, speed) else if (!wasFailed) markFailed(id)
+                                    when {
+                                        // the engine did not answer: nothing was learnt, so nothing is marked
+                                        speed == PROBE_UNKNOWN -> unknown.incrementAndGet()
+                                        speed != null -> markAlive(id, speed)
+                                        !wasFailed -> markFailed(id)
+                                    }
                                     checkDone++
                                 }
                             }
                         }
                     }
+                    if (manual && unknown.get() > 0) syncStatus = t("check_unknown", unknown.get())
                 } finally { checkJob = null }
             }
         }

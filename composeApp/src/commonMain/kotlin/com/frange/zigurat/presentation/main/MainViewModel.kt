@@ -22,6 +22,9 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import java.net.URL
 
+/** [MainViewModel.probe] could not test the link (engine not answering): says nothing about the link. */
+const val PROBE_UNKNOWN = -1
+
 class MainViewModel(
     private val engineRepository: EngineRepository
 ) : ViewModel() {
@@ -119,8 +122,9 @@ class MainViewModel(
     }
 
     /**
-     * Checks a link without showing any video: asks the engine for the stream and waits (up to ~25 s) for it to find
-     * peers or start downloading, then closes the session. True = alive, false = unreachable / no source found.
+     * Checks a link without showing any video: asks the engine for the stream and waits (~22 s) for real data to
+     * arrive, then closes the session. Returns the speed seen (kbps, at least 1), null when no data came (dead),
+     * or [PROBE_UNKNOWN] when the engine could not be asked at all.
      */
     suspend fun probe(contentId: String): Int? {
         if (isDirectUrl(contentId)) return withContext(Dispatchers.IO) {
@@ -133,30 +137,37 @@ class MainViewModel(
                 if (ok) 1 else null
             } catch (_: Exception) { null }
         }
-        if (!engineHealthy()) return null
-        val info = (engineRepository.getStreamUrl(contentId.trim()) as? Result.Success)?.data ?: return null
+        // On Android the engine starts on demand, so ask first and judge afterwards
+        val info = (engineRepository.getStreamUrl(contentId.trim()) as? Result.Success)?.data
+            ?: return if (engineHealthy()) null else PROBE_UNKNOWN
         val client = info.commandUrl?.let { TimeshiftClient(it) }
         try {
-            val stat = info.statUrl ?: return 0
-            var aliveAt = -1
+            val stat = info.statUrl ?: return PROBE_UNKNOWN
+            // The engine reports "dl" for anything it accepts, so only real data counts: bytes downloaded.
+            var dataAt = -1
             var best = 0
-            repeat(30) { i ->
+            var answered = false
+            repeat(22) { i ->
                 val speed = withContext(Dispatchers.IO) {
                     try {
                         val c = URL(stat).openConnection().apply { connectTimeout = 1500; readTimeout = 1500 }
                         val r = Json.parseToJsonElement(c.getInputStream().bufferedReader().use { it.readText() })
                             .jsonObject["response"] as? JsonObject
                         fun num(k: String) = (r?.get(k) as? JsonPrimitive)?.doubleOrNull ?: 0.0
-                        val up = (r?.get("status") as? JsonPrimitive)?.content == "dl" || num("peers") > 0 || num("downloaded") > 0 || num("speed_down") > 0
-                        if (up) num("speed_down").toInt() else -1
+                        if (r != null) answered = true
+                        if (num("downloaded") > 0) num("speed_down").toInt().coerceAtLeast(1) else -1
                     } catch (_: Exception) { -1 }
                 }
-                if (speed >= 0) { if (aliveAt < 0) aliveAt = i; best = maxOf(best, speed) }
-                // once alive, sample a few more seconds to get a real speed
-                if (aliveAt >= 0 && (i - aliveAt >= 4 || best > 0 && i - aliveAt >= 2)) return best
+                if (speed >= 0) { if (dataAt < 0) dataAt = i; best = maxOf(best, speed) }
+                // once data flows, sample a couple more seconds to get a real speed
+                if (dataAt >= 0 && i - dataAt >= 2) return best
                 delay(1000)
             }
-            return if (aliveAt >= 0) best else null
+            return when {
+                dataAt >= 0 -> best
+                answered -> null
+                else -> PROBE_UNKNOWN
+            }
         } finally {
             if (client != null) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { client.stop() }
         }
