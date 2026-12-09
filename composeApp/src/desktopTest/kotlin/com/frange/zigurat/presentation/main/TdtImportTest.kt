@@ -21,3 +21,15 @@ class TdtImportTest {
         assert(r.startsWith("https://example.com/p.m3u8?a=0&did=") && r.endsWith("&ip=") && '[' !in r)
     }
 }
+
+class ExportRoundTripTest {
+    @Test
+    fun webLinksSurviveExportAndImport() {
+        val items = listOf(
+            com.frange.zigurat.shared.domain.model.StreamItem(id = "a".repeat(40), name = "Ace", channel = "Ace", group = "G"),
+            com.frange.zigurat.shared.domain.model.StreamItem(id = "https://example.com/live/playlist.m3u8?x=1", name = "Web", channel = "Web", group = "G")
+        )
+        val back = StreamImporter.parse(StreamExporter.toJson(items, listOf("G")))
+        kotlin.test.assertEquals(items.map { it.id }, back.map { it.id })
+    }
+}

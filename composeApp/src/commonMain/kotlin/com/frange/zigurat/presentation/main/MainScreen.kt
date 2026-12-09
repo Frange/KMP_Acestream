@@ -881,8 +881,11 @@ private fun MainScreenContent(
             }
         }
 
+        // Always laid out (dimmed and inert while nothing plays) so the video area never changes size
         val liveBar: @Composable () -> Unit = {
-            if (playing && !isFullscreen) {
+            if (!isFullscreen) Box(
+                Modifier.fillMaxWidth().graphicsLayer { alpha = if (playing) 1f else 0.4f }
+            ) {
                 val now = library.find { it.id == currentId } ?: recents.find { it.id == currentId }
                 val sec = secondary
                 val first: @Composable (Modifier) -> Unit = { m ->
@@ -926,6 +929,9 @@ private fun MainScreenContent(
                         bufferSeconds = bufferSeconds
                     )
                 }
+                if (!playing) Box(Modifier.matchParentSize().pointerInput(Unit) {
+                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                })
             }
         }
 
@@ -1830,7 +1836,7 @@ private fun ChanRow(
         if (!selecting) {
             if (onAddSecond != null) IconTap(onAddSecond) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) { AppIcons.Plus(Color.White, 13.dp) }
-            }
+            } else Spacer(Modifier.size(32.dp))
             IconTap(onPlayBest) { AppIcons.Play(MaterialTheme.colorScheme.onSurfaceVariant, 14.dp) }
             IconTap(onToggleFavorite) {
                 AppIcons.Star(if (favorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, favorite, 17.dp)
@@ -1891,9 +1897,10 @@ private fun ChannelRow(
             )
         }
         if (!selecting) {
+            // the slot is always reserved so the rows do not reflow when playback starts or stops
             if (onAddSecond != null) IconTap(onAddSecond) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) { AppIcons.Plus(Color.White, 13.dp) }
-            }
+            } else Spacer(Modifier.size(32.dp))
             if (!linkMode) IconTap(onToggleFavorite) {
                 AppIcons.Star(if (item.isFavorite) Gold else MaterialTheme.colorScheme.onSurfaceVariant, item.isFavorite, 17.dp)
             }

@@ -244,8 +244,8 @@ private fun StatusPill(live: Boolean, behindMs: Long, enabled: Boolean, onClick:
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = 0.16f))
             .let { if (enabled) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .widthIn(min = 108.dp),
+            .width(196.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {

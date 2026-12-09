@@ -87,8 +87,8 @@ android {
         applicationId = "com.frange.zigurat"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 24
-        versionName = "0.9.808"
+        versionCode = 25
+        versionName = "0.9.809"
     }
 
     packaging {

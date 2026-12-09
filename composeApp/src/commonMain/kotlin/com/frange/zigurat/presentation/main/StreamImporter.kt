@@ -85,7 +85,12 @@ object StreamImporter {
 
         val id = ID_KEYS.firstNotNullOfOrNull { k ->
             (obj[k] as? JsonPrimitive)?.contentOrNull?.let { HASH.find(it)?.value }
-        }?.lowercase() ?: return null
+        }?.lowercase()
+            // web streams are exported with their address as `hash`: keep them as they are
+            ?: listOf("hash", "id").firstNotNullOfOrNull { k ->
+                (obj[k] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            }
+            ?: return null
         return StreamItem(
             id = id,
             name = (str(NAME_KEYS) ?: str(listOf("channel")))?.trim() ?: id,
