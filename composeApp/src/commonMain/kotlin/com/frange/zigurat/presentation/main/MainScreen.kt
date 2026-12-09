@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -1641,14 +1642,6 @@ internal fun Sidebar(
                         val draggable = dragEnabled && (row is SidebarRow.Chan || (row is SidebarRow.Channel && row.indented) || (row is SidebarRow.Header && row.key.startsWith("g:")))
                         // The gesture sits OUTSIDE the translated layer: inside it, the row following the pointer
                         // would shrink the deltas it receives and the drag would drift or stall.
-                        val startSelect: () -> Unit = {
-                            selecting = true
-                            selected = when (row) {
-                                is SidebarRow.Header -> row.linkIds.toSet()
-                                is SidebarRow.Chan -> row.links.map { it.id }.toSet()
-                                is SidebarRow.Channel -> setOf(row.item.id)
-                            }
-                        }
                         val rowMod = Modifier
                             .dragReorder(
                                 enabled = draggable, rowKey = rk,
@@ -1657,8 +1650,7 @@ internal fun Sidebar(
                                     dragKey = rk; recompute()
                                 },
                                 onMove = { pointerY += it; recompute() },
-                                onEnd = { endDrag(it) },
-                                onLongPress = startSelect
+                                onEnd = { endDrag(it) }
                             )
                             .zIndex(if (isDragged) 1f else 0f)
                             .graphicsLayer {
@@ -1672,7 +1664,7 @@ internal fun Sidebar(
                         when (row) {
                             is SidebarRow.Header -> Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                    .combinedClickable(onLongClick = startSelect) { if (selecting) toggleIds(row.linkIds) else onToggleSection(row.key) }
+                                    .clickable { if (selecting) toggleIds(row.linkIds) else onToggleSection(row.key) }
                                     .padding(horizontal = 6.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1716,7 +1708,6 @@ internal fun Sidebar(
                                         else onPlay(row.links.sortedWith(compareByDescending<StreamItem> { it.verified }.thenBy { it.failures }.thenByDescending { it.speed }).first())
                                     },
                                     onToggleFavorite = { onToggleChannelFavorite(row.links) },
-                                    onLongClick = startSelect,
                                     // its only link is not listed below, so the channel itself offers "watch as second video"
                                     onAddSecond = row.links.singleOrNull()?.takeIf { canAddSecond && it.id != currentId }?.let { l -> { onAddSecond(l) } },
                                     onEdit = { onEditChannel(row.links) },
@@ -1729,7 +1720,6 @@ internal fun Sidebar(
                                 linkMode = row.indented,
                                 selecting = selecting, selected = row.item.id in selected,
                                 onSelectToggle = { toggleIds(listOf(row.item.id)) },
-                                onLongClick = startSelect,
                                 onMove = { onMerge(listOf(row.item.id)) },
                                 playing = row.item.id == currentId,
                                 inGroup = row.section.startsWith("g:"),
@@ -1770,6 +1760,13 @@ internal fun Sidebar(
                     t("channels_n", library.channelCount()), fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).weight(1f)
                 )
+                Box(
+                    Modifier.testTag("select_mode").clip(RoundedCornerShape(6.dp))
+                        .background(if (selecting) Accent.copy(alpha = 0.22f) else Color.Transparent)
+                        .clickable { selecting = !selecting; selected = emptySet() }.padding(8.dp)
+                ) {
+                    AppIcons.Select(if (selecting) Accent else MaterialTheme.colorScheme.onSurfaceVariant, 18.dp)
+                }
                 Box(Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSettings).padding(8.dp)) {
                     AppIcons.Gear(MaterialTheme.colorScheme.onSurfaceVariant, 18.dp)
                 }
@@ -1808,7 +1805,7 @@ private fun ChanRow(
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .background(if (playing) Accent.copy(alpha = 0.16f) else Color.Transparent)
-            .combinedClickable(onLongClick = onLongClick, onClick = onClick).padding(start = 6.dp, end = 2.dp, top = 5.dp, bottom = 5.dp),
+            .clickable(onClick = onClick).padding(start = 6.dp, end = 2.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
@@ -1867,7 +1864,7 @@ private fun ChannelRow(
     Row(
         Modifier.fillMaxWidth().padding(start = if (indented) 30.dp else 0.dp).clip(RoundedCornerShape(10.dp))
             .background(if (playing) Accent.copy(alpha = 0.16f) else Color.Transparent)
-            .combinedClickable(onLongClick = onLongClick, onClick = if (selecting) onSelectToggle else onPlay)
+            .clickable(onClick = if (selecting) onSelectToggle else onPlay)
             .padding(start = 6.dp, end = 2.dp, top = if (linkMode) 3.dp else 5.dp, bottom = if (linkMode) 3.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)

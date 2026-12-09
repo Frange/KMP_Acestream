@@ -2,7 +2,7 @@ package com.frange.zigurat.presentation.main
 
 object AppInfo {
     /** Keep in sync with the release tag (without the leading "v"). */
-    const val VERSION = "0.9.809"
+    const val VERSION = "0.9.810"
     const val REPO = "Frange/Zigurat-Player"
 }
 

@@ -117,6 +117,18 @@ object AppIcons {
         drawLine(color, Offset(w * 0.2f, h * 0.88f), Offset(w * 0.8f, h * 0.88f), sw, StrokeCap.Round)
     }
 
+    /** Rounded box with a tick: "select several". */
+    @Composable
+    fun Select(color: Color, size: Dp = 18.dp) = Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.09f
+        drawRoundRect(color, Offset(w * 0.12f, h * 0.12f), androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.76f),
+            androidx.compose.ui.geometry.CornerRadius(w * 0.14f), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+        drawLine(color, Offset(w * 0.3f, h * 0.52f), Offset(w * 0.45f, h * 0.67f), sw, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.45f, h * 0.67f), Offset(w * 0.72f, h * 0.35f), sw, StrokeCap.Round)
+    }
+
     @Composable
     fun Plus(color: Color, size: Dp = 18.dp) = Canvas(Modifier.size(size)) {
         val w = this.size.width

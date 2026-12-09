@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.runComposeUiTest
@@ -57,9 +58,9 @@ class SidebarChannelsTest {
         onNodeWithText("2 enlaces").assertExists()
         onNodeWithText(h1).assertDoesNotExist()
         // select the channel with two links and delete it
-        onNodeWithText("Canal A").performMouseInput { moveTo(center); press() }
-        mainClock.advanceTimeBy(800)
-        onNodeWithText("Canal A").performMouseInput { release() }
+        onNodeWithTag("select_mode").performClick()
+        waitForIdle()
+        onNodeWithText("Canal A").performClick()
         waitForIdle()
         onNodeWithText("2 seleccionados").assertExists()
         onNodeWithText("Eliminar").performClick()
