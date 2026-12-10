@@ -614,7 +614,7 @@ private fun MainScreenContent(
         }
 
         /** The stream dropped: ask the engine for it again, up to 3 times, then give up. */
-        fun reconnect() {
+        fun reconnect(why: String = "?") {
             if (currentId.isBlank() || uiState !is MainUiState.Playing || (!timeshift.isLive && !isDirectUrl(currentId))) return
             val now = System.currentTimeMillis()
             if (now - lastReconnectAt < 3000) return
@@ -627,6 +627,11 @@ private fun MainScreenContent(
                 return
             }
             reconnects++
+            runCatching {
+                val f = java.io.File(StreamFavoritesManager.appDir, "events.log")
+                if (f.length() > 200_000) f.writeText("")
+                f.appendText("${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(java.util.Date())} reconnect #$reconnects ($why) ${currentId.take(60)} peers=${stats.peersCount} kbps=${stats.downloadSpeedKbps} rendered=$everRendered\n")
+            }
             startedAt = now
             everRendered = false
             viewModel.playContent(currentId)
@@ -636,7 +641,7 @@ private fun MainScreenContent(
         LaunchedEffect(attempt, reconnects) {
             if (attempt == 0 || !isDirectUrl(currentId)) return@LaunchedEffect
             kotlinx.coroutines.delay(15_000)
-            if (!everRendered && uiState is MainUiState.Playing) reconnect()
+            if (!everRendered && uiState is MainUiState.Playing) reconnect("no video in 15 s")
         }
 
         // A source that disappears while watching (no peers and no data) also triggers a reconnect
@@ -649,7 +654,7 @@ private fun MainScreenContent(
                 stable++
                 if (stable == 60) reconnects = 0
                 dead = if (!isDirectUrl(currentId) && stats.peersCount == 0 && stats.downloadSpeedKbps == 0 && timeshift.isLive) dead + 1 else 0
-                if (dead >= 20) { dead = 0; reconnect() }
+                if (dead >= 20) { dead = 0; reconnect("no peers or data for 20 s") }
             }
         }
 
@@ -778,7 +783,7 @@ private fun MainScreenContent(
                                 onBufferChanged = {},
                                 onToggleFullScreen = onToggleFullscreen,
                                 onFirstFrame = { everRendered = true; markVerified(currentId) },
-                                onProblem = { reconnect() },
+                                onProblem = { reconnect("player ended or failed") },
                                 onStop = { reconnects = 0; viewModel.stopPlayback() },
                                 modifier = Modifier.fillMaxSize()
                             )

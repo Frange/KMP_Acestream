@@ -67,7 +67,7 @@ class Relay(
         private set
 
     val lastError: String get() = synchronized(errTail) { errTail.lastOrNull().orEmpty() }
-    val alive: Boolean get() = proc?.isAlive == true
+    val alive: Boolean get() = !stopped && (proc?.isAlive == true || restarts in 1..20)
 
     /** Seconds of video received so far (data is read in real time from a live source). */
     fun bufferedSeconds(): Double = (System.currentTimeMillis() - started) / 1000.0
@@ -88,13 +88,24 @@ class Relay(
                 "-c:a", "aac", "-b:a", "128k", "-ac", "2"
             )
         } else {
-            c += listOf("-re", "-fflags", "+genpts", "-i", urls.first(), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy")
+            c += listOf("-re", "-fflags", "+genpts+discardcorrupt", "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5", "-rw_timeout", "20000000", "-i", urls.first(), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy")
         }
         c += listOf("-f", "mpegts", "-mpegts_flags", "+resend_headers", "-pat_period", "0.2", "pipe:1")
         return c
     }
 
-    fun start(): Int {
+    @Volatile private var stopped = false
+    @Volatile private var restarts = 0
+
+    private fun log(msg: String) = runCatching {
+        val f = File(System.getProperty("user.home"), ".zigurat/relay.log")
+        f.parentFile.mkdirs()
+        if (f.length() > 200_000) f.writeText("")
+        f.appendText("${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(java.util.Date())} $msg\n")
+    }
+
+    /** Starts ffmpeg and keeps it going: when the source hiccups and ffmpeg exits, it is started again (up to 20 times). */
+    private fun launch() {
         val p = ProcessBuilder(command()).redirectErrorStream(false).start()
         proc = p
         Thread {
@@ -102,11 +113,21 @@ class Relay(
                 val buf = ByteArray(64 * 1024)
                 while (true) { val n = inp.read(buf); if (n < 0) break; ring.write(buf, n) }
             }
-            ring.close()
+            val code = runCatching { p.waitFor() }.getOrDefault(-1)
+            log("ffmpeg ended (code $code, restarts $restarts): $lastError")
+            if (!stopped && restarts < 20) {
+                restarts++
+                Thread.sleep(1000)
+                if (!stopped) runCatching { launch() }.onFailure { log("restart failed: ${it.message}"); ring.close() }
+            } else ring.close()
         }.apply { isDaemon = true; name = "relay-out" }.start()
         Thread {
             p.errorStream.bufferedReader().forEachLine { l -> synchronized(errTail) { errTail.addLast(l); if (errTail.size > 20) errTail.removeFirst() } }
         }.apply { isDaemon = true; name = "relay-err" }.start()
+    }
+
+    fun start(): Int {
+        launch()
 
         val s = HttpServer.create(InetSocketAddress(0), 8)
         s.executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
@@ -130,6 +151,10 @@ class Relay(
                     val t0 = System.nanoTime()
                     var sent = 0L
                     while (true) {
+                        // Never get closer to live than most of the cushion: that reserve is what covers a source hiccup
+                        val rateNow = maxOf(250_000.0, ring.head / maxOf(1.0, bufferedSeconds()))
+                        val reserve = (rateNow * bufferSeconds * 0.6).toLong()
+                        if (!ring.closed && ring.head - pos < reserve) { Thread.sleep(100); continue }
                         val n = ring.read(pos, buf, buf.size)
                         if (n < 0) break
                         out.write(buf, 0, n); pos += n; sent += n
@@ -150,6 +175,8 @@ class Relay(
     @Volatile private var firstServed = false
 
     fun stop() {
+        stopped = true
+        log("relay stopped")
         runCatching { server?.stop(0) }
         runCatching { proc?.destroy(); Thread.sleep(200); if (proc?.isAlive == true) proc?.destroyForcibly() }
         ring.close()
